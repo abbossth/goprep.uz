@@ -110,8 +110,11 @@ export class VoiceController {
       });
     }
 
-    await this.assertDailyVoiceBudget(user.userId);
-    await this.quotas.assertAndConsume(user.userId, 'TUTOR_MESSAGE');
+    // The owner (admin) tests the tutor all day; limits are for students.
+    if (user.role !== 'ADMIN') {
+      await this.assertDailyVoiceBudget(user.userId);
+      await this.quotas.assertAndConsume(user.userId, 'TUTOR_MESSAGE');
+    }
 
     try {
       const [account, recentEvals] = await Promise.all([

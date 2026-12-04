@@ -148,7 +148,7 @@ export class TutorController {
     }
 
     assertPersonaAllowed((parsed.data.persona ?? conversation.persona) as TutorPersona, user);
-    await this.quotas.assertAndConsume(user.userId, 'TUTOR_MESSAGE');
+    if (user.role !== 'ADMIN') await this.quotas.assertAndConsume(user.userId, 'TUTOR_MESSAGE');
 
     await this.prisma.client.tutorMessage.create({
       data: {
