@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { AudioLines, Mic, Plus, SendHorizontal, Trash2, Volume2 } from 'lucide-react';
 import { TUTOR_PERSONAS, type TutorPersona } from '@goprep/shared';
 import { Badge, buttonClass, cn } from '@goprep/ui';
-import { UstozOwl, type OwlMood } from '@/components/brand/UstozOwl';
+import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
 import { apiFetch } from '@/lib/api-client';
 import {
   isVoiceSupported,
@@ -34,7 +34,7 @@ interface TutorConv {
   messages: TutorMsg[];
 }
 
-const PERSONAS: Array<{ id: TutorPersona; mood: OwlMood; label: string; desc: string }> = [
+const PERSONAS: Array<{ id: TutorPersona; mood: FaceMood; label: string; desc: string }> = [
   { id: 'auto', mood: 'surprised', label: 'personaAuto', desc: 'personaAutoDesc' },
   { id: 'friendly', mood: 'happy', label: 'personaFriendly', desc: 'personaFriendlyDesc' },
   { id: 'strict_examiner', mood: 'annoyed', label: 'personaStrict', desc: 'personaStrictDesc' },
@@ -217,7 +217,7 @@ export default function TutorPage() {
         <div className="relative grid grid-cols-1 items-center gap-6 lg:grid-cols-[auto_1fr]">
           <div className="relative mx-auto">
             <div aria-hidden className="absolute inset-4 rounded-full bg-accent-400/30 blur-2xl" />
-            <UstozOwl
+            <UstozFace
               mood={activePersona.mood}
               size={180}
               className="animate-float relative h-36 w-36 text-black sm:h-44 sm:w-44"
@@ -254,7 +254,7 @@ export default function TutorPage() {
                       : 'bg-white/10 ring-white/15 hover:bg-white/15',
                   )}
                 >
-                  <UstozOwl mood={p.mood} size={40} className="h-10 w-10 shrink-0 text-black" />
+                  <UstozFace mood={p.mood} size={40} className="h-10 w-10 shrink-0 text-black" />
                   <span className="min-w-0">
                     <span className="block text-sm font-bold">{t(p.label)}</span>
                     <span
@@ -349,7 +349,7 @@ export default function TutorPage() {
           <div ref={scrollRef} className="max-h-[60vh] flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center py-8 text-center">
-                <UstozOwl mood="happy" size={96} className="h-24 w-24" />
+                <UstozFace mood="happy" size={96} className="h-24 w-24" />
                 <p className="mt-3 max-w-md text-sm text-slate-500 dark:text-slate-400">
                   {t('emptyHint')}
                 </p>
@@ -378,7 +378,7 @@ export default function TutorPage() {
               ) : (
                 <div key={m.id} className="flex items-end gap-2.5">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-brand-50 dark:bg-brand-500/15">
-                    <UstozOwl size={28} className="h-7 w-7" />
+                    <UstozFace size={28} className="h-7 w-7" />
                   </span>
                   <div className="max-w-[85%] rounded-3xl rounded-bl-lg bg-slate-100 px-4 py-2.5 text-sm text-slate-900 dark:bg-white/[0.06] dark:text-slate-100">
                     <p className="whitespace-pre-wrap">{m.content}</p>
@@ -413,7 +413,7 @@ export default function TutorPage() {
             {loading ? (
               <div className="flex items-end gap-2.5">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-brand-50 dark:bg-brand-500/15">
-                  <UstozOwl mood="thinking" size={28} className="h-7 w-7" />
+                  <UstozFace mood="thinking" size={28} className="h-7 w-7" />
                 </span>
                 <span className="rounded-3xl rounded-bl-lg bg-slate-100 px-4 py-2.5 text-sm text-slate-500 dark:bg-white/[0.06]">
                   {t('thinking')}

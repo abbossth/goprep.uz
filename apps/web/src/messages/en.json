@@ -220,7 +220,8 @@
         "sad": "Sad",
         "annoyed": "Annoyed",
         "angry": "Angry",
-        "furious": "Furious!"
+        "furious": "Furious!",
+        "sleepy": "Dozing"
       },
       "errors": {
         "mic": "Microphone access was blocked. Allow it in your browser settings and try again.",
@@ -230,7 +231,8 @@
         "dropped": "The connection dropped.",
         "unsupported": "This browser does not support voice mode. Use a recent Safari, Chrome or Firefox."
       },
-      "enableSound": "Tap to turn on sound"
+      "enableSound": "Tap to turn on sound",
+      "poke": "Poke Ustoz"
     },
     "personaHot": "Hot-tempered Ustoz",
     "personaHotDesc": "Shouts, grumbles, explodes fast",
@@ -266,7 +268,11 @@
       "subtitle": "Live Speaking practice, Writing scored in seconds, real-format mock tests and a personal plan that tells you exactly what to do each day — all in one place.",
       "ctaPrimary": "Start free",
       "ctaSecondary": "Meet Ustoz",
-      "trust": ["Free plan", "No card required", "In Uzbek, Russian and English"],
+      "trust": [
+        "Free plan",
+        "No card required",
+        "In Uzbek, Russian and English"
+      ],
       "card": {
         "examIn": "Exam in",
         "days": "{count} days",
@@ -274,7 +280,11 @@
         "target": "Target",
         "streak": "{count}-day streak",
         "today": "Today's plan",
-        "tasks": ["Speaking Part 2 — 1 topic", "Writing Task 2 — introduction", "10 new words"],
+        "tasks": [
+          "Speaking Part 2 — 1 topic",
+          "Writing Task 2 — introduction",
+          "10 new words"
+        ],
         "bubble": "Shall we do 15 minutes of Speaking today? Your fluency is really improving!",
         "writingChip": "Writing scored"
       }

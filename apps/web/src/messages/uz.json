@@ -220,7 +220,8 @@
         "sad": "Xafa",
         "annoyed": "Asabiy",
         "angry": "Jahli chiqdi",
-        "furious": "G‘azabda!"
+        "furious": "G‘azabda!",
+        "sleepy": "Mudrayapti"
       },
       "errors": {
         "mic": "Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering va qayta urinib ko‘ring.",
@@ -230,7 +231,8 @@
         "dropped": "Aloqa uzildi.",
         "unsupported": "Bu brauzer ovozli rejimni qo‘llab-quvvatlamaydi. Safari, Chrome yoki Firefox’ning yangi versiyasidan foydalaning."
       },
-      "enableSound": "Ovozni yoqish uchun bosing"
+      "enableSound": "Ovozni yoqish uchun bosing",
+      "poke": "Ustozga tegish"
     },
     "personaHot": "Jahldor Ustoz",
     "personaHotDesc": "Baqiradi, to‘ng‘illaydi, tez portlaydi",
@@ -266,7 +268,11 @@
       "subtitle": "Speaking bo‘yicha jonli suhbat, Writing’ni soniyalarda baholash, haqiqiy formatdagi mock testlar va har kuni nima qilishni aytib beradigan shaxsiy reja — barchasi bitta joyda.",
       "ctaPrimary": "Bepul boshlash",
       "ctaSecondary": "Ustoz bilan tanishish",
-      "trust": ["Bepul tarif", "Karta talab qilinmaydi", "O‘zbek, rus va ingliz tillarida"],
+      "trust": [
+        "Bepul tarif",
+        "Karta talab qilinmaydi",
+        "O‘zbek, rus va ingliz tillarida"
+      ],
       "card": {
         "examIn": "Imtihongacha",
         "days": "{count} kun",

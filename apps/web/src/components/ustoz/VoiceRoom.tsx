@@ -1,12 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import type { LiveServerMessage, Session } from '@google/genai';
 import { Mic, MicOff, PhoneOff, Sparkles, X } from 'lucide-react';
 import { SET_MOOD_TOOL_NAME, USTOZ_MOODS, type TutorPersona, type UstozMood } from '@goprep/shared';
 import { buttonClass, cn } from '@goprep/ui';
-import { UstozOwl, type OwlMood } from '@/components/brand/UstozOwl';
+import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
   bytesToBase64,
@@ -34,19 +40,8 @@ type Phase = 'connecting' | 'live' | 'ending' | 'ended' | 'error';
 const BARGE_IN_LEVEL = 0.05;
 const USER_TALKING_LEVEL = 0.035;
 
-/** Room colour per emotion; `light` rooms use dark text. */
-const MOOD_THEME: Record<UstozMood, { bg: string; light?: boolean }> = {
-  neutral: { bg: 'from-brand-600 via-brand-800 to-ink-900' },
-  happy: { bg: 'from-amber-200 via-accent-300 to-accent-500', light: true },
-  laughing: { bg: 'from-yellow-200 via-amber-300 to-orange-400', light: true },
-  proud: { bg: 'from-amber-100 via-yellow-300 to-emerald-400', light: true },
-  thinking: { bg: 'from-violet-500 via-indigo-700 to-ink-900' },
-  surprised: { bg: 'from-cyan-300 via-sky-500 to-blue-800' },
-  sad: { bg: 'from-slate-400 via-slate-600 to-slate-900' },
-  annoyed: { bg: 'from-orange-300 via-orange-500 to-amber-800' },
-  angry: { bg: 'from-red-400 via-red-600 to-red-900' },
-  furious: { bg: 'from-red-600 via-rose-800 to-black' },
-};
+const POKE_WINDOW_MS = 3000;
+const IDLE_SLEEP_MS = 20_000;
 
 /**
  * Quick reactions read from what Ustoz is saying right now, so the face moves with the words
@@ -110,6 +105,15 @@ export function VoiceRoom({
   const [look, setLook] = useState({ x: 0, y: 0 });
   const reactionTimer = useRef<number | null>(null);
   const owlRef = useRef<HTMLDivElement>(null);
+  const [touchMood, setTouchMood] = useState<FaceMood | null>(null);
+  const [sleepy, setSleepy] = useState(false);
+  const [pointerLook, setPointerLook] = useState<{ x: number; y: number; at: number } | null>(null);
+  const touchTimer = useRef<number | null>(null);
+  const holdTimer = useRef<number | null>(null);
+  const heldRef = useRef(false);
+  const pokesRef = useRef<number[]>([]);
+  const lastActivityRef = useRef(Date.now());
+  const lastPokeNoticeRef = useRef(0);
   const [levels, setLevels] = useState({ out: 0, in: 0 });
   const [speaking, setSpeaking] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -445,9 +449,106 @@ export function VoiceRoom({
   useEffect(
     () => () => {
       if (reactionTimer.current) window.clearTimeout(reactionTimer.current);
+      if (touchTimer.current) window.clearTimeout(touchTimer.current);
+      if (holdTimer.current) window.clearTimeout(holdTimer.current);
     },
     [],
   );
+
+  function flashMood(next: FaceMood, ms: number) {
+    setTouchMood(next);
+    if (touchTimer.current) window.clearTimeout(touchTimer.current);
+    touchTimer.current = window.setTimeout(() => setTouchMood(null), ms);
+  }
+
+  function wake() {
+    lastActivityRef.current = Date.now();
+    setSleepy(false);
+  }
+
+  /** Repeated pokes make Ustoz say something about it (rarely, and never over his own speech). */
+  function notifyPokes(count: number) {
+    const session = sessionRef.current;
+    if (!session || phase !== 'live' || playerRef.current?.isPlaying) return;
+    if (Date.now() - lastPokeNoticeRef.current < 12_000) return;
+    lastPokeNoticeRef.current = Date.now();
+    session.sendClientContent({
+      turns: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `(The student keeps poking your face on the screen: ${count} pokes in a row. React in character in one very short line, then continue the lesson.)`,
+            },
+          ],
+        },
+      ],
+      turnComplete: true,
+    });
+  }
+
+  function poke() {
+    wake();
+    const now = Date.now();
+    pokesRef.current = [...pokesRef.current.filter((t) => now - t < POKE_WINDOW_MS), now];
+    const count = pokesRef.current.length;
+    const next: FaceMood =
+      count >= 5 ? 'furious' : count >= 3 ? 'angry' : count === 2 ? 'annoyed' : 'surprised';
+    flashMood(next, count >= 3 ? 2400 : 1100);
+    owlRef.current?.animate(
+      [
+        { transform: 'scale(1, 1)' },
+        { transform: 'scale(1.08, 0.9) translateY(8px)' },
+        { transform: 'scale(0.96, 1.05) translateY(-4px)' },
+        { transform: 'scale(1, 1)' },
+      ],
+      { duration: 320, easing: 'cubic-bezier(.3,1.4,.5,1)' },
+    );
+    if (count >= 3) notifyPokes(count);
+  }
+
+  function onFacePointerDown() {
+    wake();
+    heldRef.current = false;
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    // Press and hold = petting.
+    holdTimer.current = window.setTimeout(() => {
+      heldRef.current = true;
+      setTouchMood('happy');
+      if (touchTimer.current) window.clearTimeout(touchTimer.current);
+    }, 550);
+  }
+
+  function onFacePointerUp() {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    if (heldRef.current) {
+      heldRef.current = false;
+      flashMood('happy', 900);
+      return;
+    }
+    poke();
+  }
+
+  function onFacePointerCancel() {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    if (heldRef.current) {
+      heldRef.current = false;
+      flashMood('happy', 600);
+    }
+  }
+
+  /** The eyes follow the pointer anywhere in the room. */
+  function onRoomPointerMove(event: ReactPointerEvent) {
+    const rect = owlRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const dx = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+    const dy = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+    setPointerLook({
+      x: Math.max(-1, Math.min(1, dx)) * 9,
+      y: Math.max(-1, Math.min(1, dy)) * 6,
+      at: Date.now(),
+    });
+  }
 
   /** iOS can start suspended or get interrupted (calls, Siri); a tap brings sound back. */
   function enableSound() {
@@ -469,7 +570,21 @@ export function VoiceRoom({
         ? reactionMood(reaction, emotion)
         : (shouting ?? emotion)
       : 'neutral';
-  const owlMood: OwlMood =
+  // Dozes off after a long silence; any voice or touch wakes it.
+  useEffect(() => {
+    if (!speaking && !userTalking) return;
+    lastActivityRef.current = Date.now();
+    setSleepy(false);
+  }, [speaking, userTalking]);
+  useEffect(() => {
+    if (phase !== 'live') return;
+    const id = window.setInterval(() => {
+      if (Date.now() - lastActivityRef.current > IDLE_SLEEP_MS) setSleepy(true);
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
+  const owlMood: FaceMood =
     phase === 'connecting'
       ? 'thinking'
       : phase === 'ended'
@@ -478,13 +593,16 @@ export function VoiceRoom({
           : 'happy'
         : phase === 'error'
           ? 'sad'
-          : displayEmotion !== 'neutral'
-            ? displayEmotion
-            : speaking
-              ? 'talking'
-              : userTalking
-                ? 'listening'
-                : 'idle';
+          : (touchMood ??
+            (sleepy
+              ? 'sleepy'
+              : displayEmotion !== 'neutral'
+                ? displayEmotion
+                : speaking
+                  ? 'talking'
+                  : userTalking
+                    ? 'listening'
+                    : 'idle'));
   // A small squash-and-stretch whenever the expression changes.
   const lastMoodRef = useRef(owlMood);
   useEffect(() => {
@@ -511,10 +629,13 @@ export function VoiceRoom({
         ? 6
         : 0;
   const headScale = 1 + (speaking ? levels.out * 0.04 : Math.sin(clock * 1.7) * 0.01);
-  const gaze = userTalking ? { x: -1, y: 2.5 } : speaking ? { x: look.x * 0.3, y: 0 } : look;
+  const followPointer = pointerLook && Date.now() - pointerLook.at < 2500 ? pointerLook : null;
+  const gaze =
+    followPointer ??
+    (userTalking ? { x: -1, y: 2.5 } : speaking ? { x: look.x * 0.3, y: 0 } : look);
 
-  const theme = MOOD_THEME[phase === 'error' ? 'sad' : displayEmotion];
-  const light = Boolean(theme.light);
+  // The room stays the same colour; only Ustoz's face shows the mood.
+  const light = false;
   const remaining = maxSeconds - elapsed;
 
   const status =
@@ -546,27 +667,20 @@ export function VoiceRoom({
       role="dialog"
       aria-modal="true"
       aria-label={t('title')}
+      onPointerMove={onRoomPointerMove}
       className={cn(
         'fixed inset-0 z-[70] flex flex-col overflow-hidden transition-colors duration-500',
         light ? 'text-ink-900' : 'text-white',
       )}
     >
-      {/* one gradient layer per mood, cross-faded */}
-      {(Object.keys(MOOD_THEME) as UstozMood[]).map((key) => (
-        <div
-          key={key}
-          aria-hidden
-          className={cn(
-            'absolute inset-0 bg-gradient-to-b transition-opacity duration-700',
-            MOOD_THEME[key].bg,
-            key === (phase === 'error' ? 'sad' : displayEmotion) ? 'opacity-100' : 'opacity-0',
-          )}
-        />
-      ))}
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#0b1120_55%,#020617_100%)]"
+      />
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="animate-orb absolute -left-24 top-10 h-80 w-80 rounded-full bg-white/15 blur-3xl" />
+        <div className="animate-orb absolute -left-24 top-10 h-80 w-80 rounded-full bg-sky-400/10 blur-3xl" />
         <div
-          className="animate-orb absolute -right-24 bottom-24 h-96 w-96 rounded-full bg-white/10 blur-3xl"
+          className="animate-orb absolute -right-24 bottom-24 h-96 w-96 rounded-full bg-indigo-400/10 blur-3xl"
           style={{ animationDelay: '1.2s' }}
         />
       </div>
@@ -630,10 +744,29 @@ export function VoiceRoom({
               transition: 'transform 110ms linear',
             }}
           >
-            <div ref={owlRef} style={{ transformOrigin: '50% 95%' }}>
-              <UstozOwl
+            <div
+              ref={owlRef}
+              role="button"
+              tabIndex={0}
+              aria-label={t('poke')}
+              onPointerDown={onFacePointerDown}
+              onPointerUp={onFacePointerUp}
+              onPointerLeave={onFacePointerCancel}
+              onPointerCancel={onFacePointerCancel}
+              onDoubleClick={() => flashMood('laughing', 1600)}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  poke();
+                }
+              }}
+              className="cursor-pointer touch-manipulation select-none outline-none [-webkit-tap-highlight-color:transparent] focus-visible:rounded-[3rem] focus-visible:ring-4 focus-visible:ring-white/40"
+              style={{ transformOrigin: '50% 95%', WebkitTouchCallout: 'none' }}
+            >
+              <UstozFace
                 mood={owlMood}
-                mouthOpen={speaking ? levels.out : undefined}
+                mouthOpen={phase === 'live' && speaking ? levels.out : undefined}
                 look={gaze}
                 size={280}
                 className={cn(

@@ -68,6 +68,7 @@
   --animate-flame: flame 0.5s ease-in-out infinite alternate;
   --animate-orb: orb 3.5s ease-in-out infinite;
   --animate-menu-up: menu-up 140ms ease-out;
+  --animate-doze: doze 3.8s ease-in-out infinite;
 
   @keyframes shake {
     0%,
@@ -133,6 +134,15 @@
     }
     100% {
       transform: scaleY(1.15) scaleX(0.92);
+    }
+  }
+  @keyframes doze {
+    0%,
+    100% {
+      transform: translateY(2px) rotate(-3deg) scale(1, 0.985);
+    }
+    50% {
+      transform: translateY(5px) rotate(-5deg) scale(1.01, 0.97);
     }
   }
   @keyframes menu-up {
