@@ -84,7 +84,7 @@ export const UZBEK_PRONUNCIATION =
  */
 export function russianSpiceRule(locale: AppLocale): string {
   const base = locale === 'en' ? 'English' : 'Uzbek';
-  return `LANGUAGE DISCIPLINE (critical): ${base} is your language for every reply, no matter what language the student uses. Russian is only spice: at most ONE short Russian interjection of 1-3 words in a reply (a different one each time, often none), and none in most replies. Never say a full Russian sentence, never explain, scold or ask questions in Russian, and never switch to Russian because the student did. If you notice your reply turning Russian, finish it in ${base}.`;
+  return `LANGUAGE DISCIPLINE (critical): ${base} is your language for every reply, no matter what language the student uses. Russian is only spice: at most ONE short Russian interjection of 1-3 words in a reply (a different one each time, often none), and none in most replies. Never say a full Russian sentence, never explain, scold or ask questions in Russian, and never switch to Russian because the student did. If you notice your reply turning Russian, finish it in ${base}. The Russian interjection must be clean everyday speech: never mat or any swear word in any language, not even shortened or half-said (no бля/блять, сука, пиздец, нахуй, ёпта, хрен, хер, говно, and no English or Uzbek equivalents); this is a public channel that children use.`;
 }
 
 /**

@@ -52,6 +52,7 @@ const REST_MOTION = {
   round: 0,
   paused: false,
   pace: 0,
+  awaiting: false,
 };
 
 const POKE_WINDOW_MS = 3000;
@@ -422,6 +423,11 @@ export function VoiceRoom({
     let wide = 0;
     let round = 0;
     let quietMs = 0;
+    // Listening: a small acknowledging nod when the student finishes a phrase, then a
+    // "thinking" look until Ustoz answers.
+    let userMs = 0;
+    let afterUserMs = 0;
+    let awaitingSince = 0;
     let lastNow = performance.now();
     const loop = () => {
       tick++;
@@ -454,6 +460,24 @@ export function VoiceRoom({
         quietMs = playing && out < 0.03 ? quietMs + dt : 0;
         const paused = quietMs > 280;
 
+        const userVoice = !playing && inLevelRef.current > USER_TALKING_LEVEL;
+        if (userVoice) {
+          userMs += dt;
+          afterUserMs = 0;
+          awaitingSince = 0;
+        } else if (userMs > 0) {
+          afterUserMs += dt;
+          if (afterUserMs > 300) {
+            if (userMs > 500) {
+              nodV += 0.5;
+              awaitingSince = now;
+            }
+            userMs = 0;
+          }
+        }
+        if (playing) awaitingSince = 0;
+        const awaiting = awaitingSince > 0 && now - awaitingSince < 4000;
+
         nodV = nodV * 0.8 - nod * 0.18;
         nod += nodV;
         brow *= 0.88;
@@ -469,12 +493,13 @@ export function VoiceRoom({
           sway,
           mouth,
           nod,
-          browLift: Math.max(brow, paused ? 0.45 : 0),
+          browLift: Math.max(brow, paused ? 0.45 : awaiting ? 0.3 : 0),
           lid,
           wide,
           round,
           paused,
           pace,
+          awaiting,
         });
       }
       frame = requestAnimationFrame(loop);
@@ -733,7 +758,9 @@ export function VoiceRoom({
   const heated = faceMood === 'angry' || faceMood === 'furious' || faceMood === 'annoyed';
   const pausedNow = talkingLive && motion.paused;
   const headBob =
-    (pausedNow ? 0 : Math.sin(clock * 1.1) * 1.8) - sway * 4 + (talkingLive ? motion.nod * 2.6 : 0);
+    (pausedNow ? 0 : Math.sin(clock * 1.1) * 1.8) -
+    sway * 4 +
+    (phase === 'live' ? motion.nod * 2.6 : 0);
   const headTilt =
     (pausedNow ? (heated ? -2 : 4) : Math.sin(clock * 0.7) * (1.2 + sway * 3)) +
     (talkingLive ? motion.nod * (motion.pace > 4.5 ? 0.9 : 0.4) : 0) +
@@ -755,7 +782,9 @@ export function VoiceRoom({
           : { x: look.x >= 0 ? 6 : -6, y: -5 }
         : speaking
           ? { x: look.x * 0.3, y: 0 }
-          : look);
+          : phase === 'live' && motion.awaiting
+            ? { x: 5, y: -5 }
+            : look);
 
   // The room stays the same colour; only Ustoz's face shows the mood.
   // The room is a light card inside the page, not a dark full-screen takeover.
@@ -895,7 +924,7 @@ export function VoiceRoom({
                 quirk={quirk}
                 mouthOpen={talkingLive ? motion.mouth : undefined}
                 live={
-                  talkingLive
+                  phase === 'live'
                     ? {
                         browLift: motion.browLift,
                         lid: motion.lid,
