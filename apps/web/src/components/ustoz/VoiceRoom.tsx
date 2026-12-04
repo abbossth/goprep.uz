@@ -684,7 +684,9 @@ export function VoiceRoom({
           ? tTutor('personaHot')
           : persona === 'motivational'
             ? tTutor('personaMotivational')
-            : tTutor('personaFriendly');
+            : persona === 'uncensored'
+              ? tTutor('personaUncensored')
+              : tTutor('personaFriendly');
 
   return (
     <div

@@ -28,6 +28,7 @@ import {
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { AiProvider } from '../../common/ai.provider.js';
+import { assertPersonaAllowed } from '../../common/persona.guard.js';
 import { StorageService } from '../../common/storage.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
 import { ActivityService } from '../progress/activity.service.js';
@@ -81,6 +82,7 @@ export class TutorController {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
+    assertPersonaAllowed(parsed.data.persona, user);
     const conversation = await this.prisma.client.tutorConversation.create({
       data: {
         userId: user.userId,
@@ -145,6 +147,7 @@ export class TutorController {
       throw new NotFoundException('Conversation not found');
     }
 
+    assertPersonaAllowed((parsed.data.persona ?? conversation.persona) as TutorPersona, user);
     await this.quotas.assertAndConsume(user.userId, 'TUTOR_MESSAGE');
 
     await this.prisma.client.tutorMessage.create({

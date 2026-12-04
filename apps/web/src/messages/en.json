@@ -237,7 +237,9 @@
     "personaHot": "Hot-tempered Ustoz",
     "personaHotDesc": "Shouts, grumbles, explodes fast",
     "personaAuto": "Automatic",
-    "personaAutoDesc": "Changes character with what you say and how you say it"
+    "personaAutoDesc": "Changes character with what you say and how you say it",
+    "personaUncensored": "Savage Ustoz 18+",
+    "personaUncensoredDesc": "Swears and roasts you — only for you"
   },
   "admin": {
     "title": "Admin Panel",

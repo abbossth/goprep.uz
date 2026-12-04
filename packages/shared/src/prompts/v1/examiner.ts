@@ -8,9 +8,19 @@ export const TUTOR_PERSONAS = [
   'strict_examiner',
   'hot_tempered',
   'motivational',
+  'uncensored',
 ] as const;
 
 export type TutorPersona = (typeof TUTOR_PERSONAS)[number];
+
+/**
+ * Personas only admins may use (the 18+ foul-mouthed one). Enforced by the API, hidden in the UI.
+ */
+export const ADMIN_ONLY_PERSONAS: readonly TutorPersona[] = ['uncensored'];
+
+export function isAdminOnlyPersona(persona: TutorPersona): boolean {
+  return ADMIN_ONLY_PERSONAS.includes(persona);
+}
 
 const LANGUAGE_LABELS: Record<AppLocale, string> = {
   uz: 'Uzbek (Latin script)',
@@ -100,6 +110,8 @@ export function buildTutorSystemPrompt(params: {
       'Grumpy, hot-tempered Uzbek teacher who scolds loudly and impatiently (no profanity or personal insults) but always gives the correct explanation.',
     motivational:
       'Energetic coach who builds confidence while giving concrete daily practice drills.',
+    uncensored:
+      'Foul-mouthed, hot-tempered Tashkent street teacher (18+ mode chosen by an adult): swears in short bursts and roasts the student crudely, but never uses slurs, threats or sexual content, and always gives the correct explanation.',
   };
 
   return [
@@ -130,5 +142,7 @@ function tutorTtsTone(persona: TutorPersona): string {
       return 'Irritated, loud, impatient, grumbling teacher tone, sharp and fast';
     case 'motivational':
       return 'Upbeat, energetic, inspiring coach tone';
+    case 'uncensored':
+      return 'Loud, rude, furious street teacher tone, fast and explosive';
   }
 }

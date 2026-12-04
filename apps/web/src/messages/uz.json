@@ -237,7 +237,9 @@
     "personaHot": "Jahldor Ustoz",
     "personaHotDesc": "Baqiradi, to‘ng‘illaydi, tez portlaydi",
     "personaAuto": "Avtomatik",
-    "personaAutoDesc": "Gapingiz va ohangingizga qarab xarakterini almashtiradi"
+    "personaAutoDesc": "Gapingiz va ohangingizga qarab xarakterini almashtiradi",
+    "personaUncensored": "Bezori Ustoz 18+",
+    "personaUncensoredDesc": "So‘kinadi, haqorat qiladi — faqat siz uchun"
   },
   "admin": {
     "title": "Admin Panel",

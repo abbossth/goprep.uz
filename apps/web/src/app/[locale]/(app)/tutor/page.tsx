@@ -47,6 +47,11 @@ const PERSONAS: Array<{ id: TutorPersona; mood: FaceMood; label: string; desc: s
   },
 ];
 
+/** 18+ persona: shown to admins only (the API refuses it for everyone else). */
+const ADMIN_PERSONAS: typeof PERSONAS = [
+  { id: 'uncensored', mood: 'furious', label: 'personaUncensored', desc: 'personaUncensoredDesc' },
+];
+
 const DEFAULT_TITLES = new Set(['Ustoz bilan suhbat', 'New chat']);
 
 export default function TutorPage() {
@@ -57,6 +62,13 @@ export default function TutorPage() {
   const [conversations, setConversations] = useState<TutorConv[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [persona, setPersona] = useState<TutorPersona>('auto');
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    apiFetch<{ user: { role: string } }>('/auth/me')
+      .then(({ user }) => setIsAdmin(user.role === 'ADMIN'))
+      .catch(() => undefined);
+  }, []);
+  const personaOptions = isAdmin ? [...PERSONAS, ...ADMIN_PERSONAS] : PERSONAS;
   const [messages, setMessages] = useState<TutorMsg[]>([]);
   const [input, setInput] = useState('');
   const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
@@ -202,7 +214,7 @@ export default function TutorPage() {
   }
 
   const isVoiceConversation = (conv: TutorConv) => conv.title === t('voice.conversationTitle');
-  const activePersona = PERSONAS.find((p) => p.id === persona)!;
+  const activePersona = personaOptions.find((p) => p.id === persona) ?? PERSONAS[0]!;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -240,7 +252,7 @@ export default function TutorPage() {
               aria-label={t('personaLabel')}
               className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
             >
-              {PERSONAS.map((p) => (
+              {personaOptions.map((p) => (
                 <button
                   key={p.id}
                   type="button"

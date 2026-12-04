@@ -32,6 +32,7 @@ import {
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { AiProvider } from '../../common/ai.provider.js';
+import { assertPersonaAllowed } from '../../common/persona.guard.js';
 import { RedisService } from '../../common/redis.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
 import { ActivityService } from '../progress/activity.service.js';
@@ -99,6 +100,7 @@ export class VoiceController {
     const parsed = StartVoiceSchema.safeParse(body ?? {});
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const { persona, locale } = parsed.data;
+    assertPersonaAllowed(persona, user);
 
     // Live audio is never faked; without a real key the room is simply unavailable.
     if (isAiFakeEnabled() || (await this.aiProvider.resolveKey()).source === 'none') {
