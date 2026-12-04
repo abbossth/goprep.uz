@@ -239,7 +239,27 @@
     "personaAuto": "Automatic",
     "personaAutoDesc": "Changes character with what you say and how you say it",
     "personaUncensored": "Savage Ustoz 18+",
-    "personaUncensoredDesc": "Swears and roasts you — only for you"
+    "personaUncensoredDesc": "Swears and roasts you — only for you",
+    "limits": {
+      "title": "Your limits",
+      "plan": "Plan: {plan}",
+      "unlimited": "Admin · unlimited",
+      "noLimit": "unlimited",
+      "left": "left",
+      "voiceTitle": "Voice calls · today",
+      "messagesTitle": "Messages to Ustoz · this week",
+      "voiceReset": "Resets in {time}",
+      "voiceEmpty": "No calls left today. Back in {time}",
+      "messagesReset": "Resets on Monday",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "minutesOnly": "{minutes} min",
+      "info": "Each voice call lasts up to {minutes} minutes and counts as 1 message. Calls reset every day at midnight Tashkent time; messages reset every Monday.",
+      "todayLeft": "{count} calls left today · up to {minutes} min each",
+      "todayNone": "No calls left today",
+      "todayUnlimited": "Unlimited · admin",
+      "messagesLeftInline": "{count} messages left this week",
+      "hoursOnly": "{hours} h"
+    }
   },
   "admin": {
     "title": "Admin Panel",

@@ -239,7 +239,27 @@
     "personaAuto": "Avtomatik",
     "personaAutoDesc": "Gapingiz va ohangingizga qarab xarakterini almashtiradi",
     "personaUncensored": "Bezori Ustoz 18+",
-    "personaUncensoredDesc": "So‘kinadi, haqorat qiladi — faqat siz uchun"
+    "personaUncensoredDesc": "So‘kinadi, haqorat qiladi — faqat siz uchun",
+    "limits": {
+      "title": "Limitlaringiz",
+      "plan": "Tarif: {plan}",
+      "unlimited": "Admin · cheklovsiz",
+      "noLimit": "cheklovsiz",
+      "left": "qoldi",
+      "voiceTitle": "Ovozli suhbatlar · bugun",
+      "messagesTitle": "Ustozga xabarlar · shu hafta",
+      "voiceReset": "{time}dan keyin yangilanadi",
+      "voiceEmpty": "Bugungi suhbatlar tugadi. {time}dan keyin yana gaplashamiz",
+      "messagesReset": "Dushanba kuni yangilanadi",
+      "hoursMinutes": "{hours} soat {minutes} daqiqa",
+      "minutesOnly": "{minutes} daqiqa",
+      "info": "Har bir ovozli suhbat {minutes} daqiqagacha davom etadi va 1 ta xabar hisoblanadi. Ovozli suhbatlar har kuni Toshkent vaqti bilan yarim tunda, xabarlar har dushanba yangilanadi.",
+      "todayLeft": "Bugun {count} ta suhbat qoldi · har biri {minutes} daqiqagacha",
+      "todayNone": "Bugungi suhbatlar tugadi",
+      "todayUnlimited": "Cheklovsiz · admin",
+      "messagesLeftInline": "Shu hafta {count} ta xabar qoldi",
+      "hoursOnly": "{hours} soat"
+    }
   },
   "admin": {
     "title": "Admin Panel",

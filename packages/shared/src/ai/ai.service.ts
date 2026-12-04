@@ -460,7 +460,13 @@ export class AiService {
       temperature: 1.0,
       // Reply soon after the student stops, like a real conversation, but not so soon that a
       // learner's thinking pause gets cut off.
-      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 700 } },
+      realtimeInputConfig: {
+        automaticActivityDetection: {
+          silenceDurationMs: 700,
+          // Faint, distant speech should not count as the student starting to talk.
+          startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
+        },
+      },
       systemInstruction: { parts: [{ text: opts.systemInstruction }] },
       inputAudioTranscription: {},
       outputAudioTranscription: {},

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   HttpException,
   HttpStatus,
   Logger,
@@ -15,6 +16,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   buildUstozLivePrompt,
   daysBetweenKeys,
+  getUtcWeekKey,
+  STUDY_TZ_OFFSET_MINUTES,
   isAiFakeEnabled,
   setMoodToolDeclaration,
   studyDayKey,
@@ -93,6 +96,55 @@ export class VoiceController {
     return Number.isFinite(value) && value >= 60
       ? Math.min(value, 1800)
       : DEFAULT_VOICE_SESSION_SECONDS;
+  }
+
+  /** What the student has left today (voice) and this week (tutor messages), for the Ustoz page. */
+  @Get('limits')
+  async limits(@CurrentUser() user: AuthUserPayload) {
+    const now = new Date();
+    const unlimited = user.role === 'ADMIN';
+    const voiceLimit = Number(process.env.VOICE_DAILY_SESSIONS || DEFAULT_VOICE_DAILY_SESSIONS);
+    let voiceUsed = 0;
+    try {
+      const raw = await this.redis.client.get(`voice:daily:${user.userId}:${studyDayKey(now)}`);
+      voiceUsed = Math.min(voiceLimit, Number(raw ?? 0));
+    } catch {
+      // Redis down: show the full budget rather than failing the page; starting a call still checks.
+    }
+    const snapshot = await this.quotas.getSnapshot(user.userId);
+    const messageLimit = snapshot.limits.tutorMessagesPerWeek;
+    const messagesUsed = snapshot.usage.tutorMessagesUsed;
+
+    // The study day starts at local (Tashkent) midnight; the week at Monday 00:00 UTC.
+    const offsetMs = STUDY_TZ_OFFSET_MINUTES * 60_000;
+    const local = new Date(now.getTime() + offsetMs);
+    const nextLocalMidnight =
+      Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1) - offsetMs;
+    const daysToMonday = (8 - (now.getUTCDay() || 7)) % 7 || 7;
+    const nextMonday = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + daysToMonday,
+    );
+
+    return {
+      unlimited,
+      planName: snapshot.planName,
+      voice: {
+        used: voiceUsed,
+        limit: voiceLimit,
+        remaining: Math.max(0, voiceLimit - voiceUsed),
+        sessionMinutes: Math.round(this.maxSessionSeconds / 60),
+        resetsAt: new Date(nextLocalMidnight).toISOString(),
+      },
+      messages: {
+        used: messagesUsed,
+        limit: messageLimit,
+        remaining: messageLimit < 0 ? null : Math.max(0, messageLimit - messagesUsed),
+        weekKey: getUtcWeekKey(now),
+        resetsAt: new Date(nextMonday).toISOString(),
+      },
+    };
   }
 
   @Post('session')

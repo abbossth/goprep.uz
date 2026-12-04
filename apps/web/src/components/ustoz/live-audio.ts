@@ -110,7 +110,9 @@ export function primeVoiceAudio(): PrimedVoiceAudio {
       echoCancellation: true,
       noiseSuppression: true,
       autoGainControl: true,
-    },
+      // Safari/Chrome where supported: isolate the voice closest to the mic.
+      voiceIsolation: true,
+    } as MediaTrackConstraints,
   });
   // The room awaits it; this only stops an "unhandled rejection" if it is never awaited.
   stream.catch(() => undefined);
@@ -173,6 +175,48 @@ class Downsampler {
       }
     }
     return Math.sqrt(sum / Math.max(1, input.length));
+  }
+}
+
+/**
+ * Lets through only the person close to the mic: it learns the room's background level and
+ * opens for speech clearly above it (distant talk, TV and street noise stay below), keeps a
+ * short pre-roll so the first syllable is not cut, and holds open briefly over pauses. While
+ * closed it emits silence, so Gemini's turn detection still sees the student stop.
+ */
+export class NearSpeakerGate {
+  private floor = 0.008;
+  private openUntil = 0;
+  private readonly preRoll: ArrayBuffer[] = [];
+
+  constructor(
+    private readonly minOpen = 0.022,
+    private readonly ratio = 3.2,
+    private readonly holdMs = 650,
+  ) {}
+
+  /** Returns the chunks to send now (pre-roll included when the gate opens). */
+  process(pcm: ArrayBuffer, now = performance.now()): ArrayBuffer[] {
+    const samples = new Int16Array(pcm);
+    let sum = 0;
+    for (const v of samples) sum += (v / 0x8000) ** 2;
+    const rms = Math.sqrt(sum / Math.max(1, samples.length));
+    const threshold = Math.max(this.minOpen, this.floor * this.ratio);
+    const wasOpen = now < this.openUntil;
+
+    if (rms >= threshold) {
+      this.openUntil = now + this.holdMs;
+      const out = wasOpen ? [pcm] : [...this.preRoll, pcm];
+      this.preRoll.length = 0;
+      return out;
+    }
+    if (wasOpen) return [pcm];
+
+    // Closed: learn the background slowly (only from quiet-ish audio) and send silence.
+    if (rms < threshold) this.floor += (Math.min(rms, 0.05) - this.floor) * 0.02;
+    this.preRoll.push(pcm);
+    if (this.preRoll.length > 3) this.preRoll.shift();
+    return [new ArrayBuffer(pcm.byteLength)];
   }
 }
 

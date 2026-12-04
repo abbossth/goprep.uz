@@ -9,6 +9,7 @@ import { TUTOR_PERSONAS, type TutorPersona } from '@goprep/shared';
 import { Badge, buttonClass, cn } from '@goprep/ui';
 import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
 import { useFaceQuirks } from '@/components/ustoz/useFaceQuirks';
+import { TutorLimitsCard, useTutorLimits } from '@/components/ustoz/TutorLimits';
 import { apiFetch } from '@/lib/api-client';
 import {
   isVoiceSupported,
@@ -70,6 +71,10 @@ export default function TutorPage() {
       .catch(() => undefined);
   }, []);
   const heroQuirk = useFaceQuirks(true, undefined, { firstMs: [4000, 7000] });
+  const { limits, refresh: refreshLimits } = useTutorLimits();
+  const voiceLeft = limits && !limits.unlimited ? limits.voice.remaining : null;
+  const messagesLeft =
+    limits && !limits.unlimited && limits.messages.limit >= 0 ? limits.messages.remaining : null;
   const personaOptions = isAdmin ? [...PERSONAS, ...ADMIN_PERSONAS] : PERSONAS;
   const [messages, setMessages] = useState<TutorMsg[]>([]);
   const [input, setInput] = useState('');
@@ -192,6 +197,7 @@ export default function TutorPage() {
       setError(err instanceof Error ? err.message : t('sendFailed'));
     } finally {
       setLoading(false);
+      refreshLimits();
     }
   }
 
@@ -227,17 +233,24 @@ export default function TutorPage() {
 
       {/* Voice room entry */}
       <section className="relative overflow-hidden rounded-4xl bg-gradient-to-br from-brand-600 via-brand-700 to-ink-900 p-6 text-white shadow-xl shadow-brand-900/20 sm:p-8">
-        <div aria-hidden className="bg-girih pointer-events-none absolute inset-0 opacity-20" />
-        <div className="relative grid grid-cols-1 items-center gap-6 lg:grid-cols-[auto_1fr]">
-          <div className="relative mx-auto">
-            <div aria-hidden className="absolute inset-4 rounded-full bg-accent-400/30 blur-2xl" />
-            <UstozFace
-              mood={activePersona.mood}
-              quirk={heroQuirk}
-              size={180}
-              className="animate-float relative h-36 w-36 text-black sm:h-44 sm:w-44"
-            />
+        <div aria-hidden className="bg-girih pointer-events-none absolute inset-0 opacity-10" />
+        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-[15rem_1fr]">
+          <div className="flex flex-col items-center">
+            <div className="relative">
+              <div aria-hidden className="absolute inset-6 rounded-full bg-white/20 blur-3xl" />
+              <UstozFace
+                mood={activePersona.mood}
+                quirk={heroQuirk}
+                size={200}
+                className="animate-float relative h-40 w-40 sm:h-48 sm:w-48"
+              />
+            </div>
+            <p className="mt-3 text-sm font-bold">{t(activePersona.label)}</p>
+            <p className="mt-0.5 max-w-[15rem] text-center text-xs text-brand-100">
+              {t(activePersona.desc)}
+            </p>
           </div>
+
           <div className="min-w-0">
             <Badge tone="accent" className="mb-3">
               <AudioLines className="mr-1 h-3.5 w-3.5" />
@@ -250,10 +263,13 @@ export default function TutorPage() {
               {t('voiceHeroDesc')}
             </p>
 
+            <p className="mt-6 text-xs font-bold uppercase tracking-wider text-brand-200">
+              {t('personaLabel')}
+            </p>
             <div
               role="radiogroup"
               aria-label={t('personaLabel')}
-              className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
+              className="mt-2 flex flex-wrap gap-2"
             >
               {personaOptions.map((p) => (
                 <button
@@ -261,40 +277,53 @@ export default function TutorPage() {
                   type="button"
                   role="radio"
                   aria-checked={persona === p.id}
+                  title={t(p.desc)}
                   onClick={() => setPersona(p.id)}
                   className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-2xl p-3 text-left ring-1 transition-colors',
+                    'flex cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-sm font-bold ring-1 transition-colors',
                     persona === p.id
                       ? 'bg-white text-ink-900 ring-white'
-                      : 'bg-white/10 ring-white/15 hover:bg-white/15',
+                      : 'bg-white/10 ring-white/15 hover:bg-white/20',
                   )}
                 >
-                  <UstozFace mood={p.mood} size={40} className="h-10 w-10 shrink-0 text-black" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-bold">{t(p.label)}</span>
-                    <span
-                      className={cn(
-                        'block text-xs leading-snug',
-                        persona === p.id ? 'text-slate-600' : 'text-brand-100',
-                      )}
-                    >
-                      {t(p.desc)}
-                    </span>
-                  </span>
+                  <UstozFace mood={p.mood} size={30} className="h-[30px] w-[30px] shrink-0" />
+                  {t(p.label)}
                 </button>
               ))}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={openVoiceRoom} className={buttonClass('accent', 'lg')}>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={openVoiceRoom}
+                disabled={voiceLeft === 0}
+                className={buttonClass(
+                  'accent',
+                  'lg',
+                  'disabled:cursor-not-allowed disabled:opacity-60',
+                )}
+              >
                 <Mic className="h-5 w-5" />
                 {t('voiceStart')}
               </button>
-              <span className="text-xs text-brand-100">{t('voiceNote')}</span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-brand-50 ring-1 ring-white/15">
+                {limits?.unlimited
+                  ? t('limits.todayUnlimited')
+                  : voiceLeft === null
+                    ? t('voiceNote')
+                    : voiceLeft === 0
+                      ? t('limits.todayNone')
+                      : t('limits.todayLeft', {
+                          count: voiceLeft,
+                          minutes: limits?.voice.sessionMinutes ?? 5,
+                        })}
+              </span>
             </div>
           </div>
         </div>
       </section>
+
+      <TutorLimitsCard limits={limits} />
 
       {/* Text chat */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-[17rem_1fr]">
@@ -472,6 +501,16 @@ export default function TutorPage() {
               <SendHorizontal className="h-5 w-5" />
             </button>
           </form>
+          {messagesLeft !== null ? (
+            <p
+              className={cn(
+                'px-4 pb-3 text-right text-[11px] font-semibold sm:px-5',
+                messagesLeft <= 3 ? 'text-rose-500' : 'text-slate-400',
+              )}
+            >
+              {t('limits.messagesLeftInline', { count: messagesLeft })}
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -482,10 +521,12 @@ export default function TutorPage() {
           primed={primedRef.current}
           onClose={() => {
             closeVoiceRoom();
+            refreshLimits();
             void loadConversations(activeId ?? undefined);
           }}
           onOpenTranscript={(conversationId) => {
             closeVoiceRoom();
+            refreshLimits();
             void loadConversations(conversationId);
           }}
         />

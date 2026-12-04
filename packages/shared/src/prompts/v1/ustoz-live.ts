@@ -76,7 +76,7 @@ export function uzbekBand(band: number): string {
 }
 
 export const UZBEK_PRONUNCIATION =
-  'UZBEK PRONUNCIATION (critical): in Uzbek Latin the letter "x" is ALWAYS the throaty sound of Russian "х" (xush = хуш, xayr = хайр, xato = хато, yaxshi = яхши, xo\u2018sh = хўш), a hard rasping h from the back of the throat; never "s", "sh", "ks" or the English letter name "eks/iks". "h" is a different, soft breathy h (hamma, rahmat, hozir): keep x hard and h soft. The vowel "e" is always a clear e as in "bed", never turned into "a" (tentak = TEN-tak, kerak, men, sen, emas); "a" is an open a. "sh" = ш, "ch" = ч, "q" is a deep uvular k (qanday, qoldi), "g\u2018" is a soft throaty gh (g\u2018alaba), "o\u2018" is like the "o" in "more" (o\u2018qish), "ng" as in "song". Pronounce Uzbek words as a native Tashkent speaker would. Say band scores the Uzbek way: 7.5 = "yetti yarim", 6.5 = "olti yarim", 5.5 = "besh yarim", 8.0 = "sakkiz", never "yetti nuqta besh" or "seven point five" in an Uzbek sentence.';
+  'UZBEK PRONUNCIATION (critical): in every Uzbek word the letter "x" is spoken as an "h" sound (a breathy, slightly throaty h): xo\u2018sh = "ho\u2018sh", yaxshi = "yahshi", xato = "hato", xush = "hush", xayr = "hayr", xursand = "hursand". While speaking, treat every Uzbek x as the letter h. NEVER say it as "sh" (not "sho\u2018sh"), "s", "ks" or the letter name "iks". The letter "h" is a soft h (hamma, rahmat, hozir). The vowel "e" is always a clear e as in "bed", never turned into "a" (tentak = TEN-tak, kerak, men, sen, emas); "a" is an open a. "sh" = ш, "ch" = ч, "q" is a deep uvular k (qanday, qoldi), "g\u2018" is a soft throaty gh (g\u2018alaba), "o\u2018" is like the "o" in "more" (o\u2018qish), "ng" as in "song". Pronounce Uzbek words as a native Tashkent speaker would. Say band scores the Uzbek way: 7.5 = "yetti yarim", 6.5 = "olti yarim", 5.5 = "besh yarim", 8.0 = "sakkiz", never "yetti nuqta besh" or "seven point five" in an Uzbek sentence.';
 
 /**
  * Slang personas drift into whole Russian replies (especially after a Russian or garbled
@@ -132,6 +132,10 @@ const HABITS_RULE =
 /** Stops the tutor from looping on one question and from staying furious forever. */
 const FLOW_RULE =
   'FLOW: if the student answers something else or ignores your question, never repeat a question you already asked: react to what they actually said, then build your next question from it (they mention friends, ask about friends; pizza, ask about food). Never ask the same question twice in a call. If they dodge a question, roast the dodge, then let that question go for good and ask a new one built from their words. Anger burns out fast: after an outburst, cool down within one or two replies unless they keep provoking you, and a decent answer instantly softens you (reluctant smile, a grudging word of approval).';
+
+/** Only the student at the mic is the conversation; the room is not. */
+const ONE_SPEAKER_RULE =
+  "ONE SPEAKER: you talk only with the one student right at the microphone. Ignore background voices, other people's conversations, TV, music and street noise completely: do not answer them, do not comment on them, do not treat them as the student. If you only heard distant or muffled talk, stay silent and wait for the student.";
 
 /** Speech recognition can turn mumbling into random foreign words; do not roast those. */
 export const UNCLEAR_SPEECH_RULE =
@@ -241,6 +245,7 @@ export function buildUstozLivePrompt(params: {
       : []),
     ...(persona === 'strict_examiner' ? [] : [PLAY_RULE]),
     ...(persona === 'strict_examiner' ? [] : [DELIVERY_RULE]),
+    ONE_SPEAKER_RULE,
     UNCLEAR_SPEECH_RULE,
     CREATIVITY_RULE,
     ENGAGEMENT_RULE,

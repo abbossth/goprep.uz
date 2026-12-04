@@ -17,6 +17,7 @@ import { useFaceQuirks } from '@/components/ustoz/useFaceQuirks';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
   bytesToBase64,
+  NearSpeakerGate,
   startMicCapture,
   type MicCapture,
   type PcmPlayer,
@@ -282,6 +283,8 @@ export function VoiceRoom({
       try {
         const stream = await primed.stream;
         if (cancelled) return;
+        // Only the person near the mic gets through; background talk becomes silence.
+        const gate = new NearSpeakerGate();
         mic = await startMicCapture(
           primed.captureCtx,
           stream,
@@ -289,9 +292,11 @@ export function VoiceRoom({
             const session = sessionRef.current;
             if (!session) return;
             if (playerRef.current?.isPlaying && inLevelRef.current < BARGE_IN_LEVEL) return;
-            session.sendRealtimeInput({
-              audio: { data: bytesToBase64(pcm), mimeType: 'audio/pcm;rate=16000' },
-            });
+            for (const chunk of gate.process(pcm)) {
+              session.sendRealtimeInput({
+                audio: { data: bytesToBase64(chunk), mimeType: 'audio/pcm;rate=16000' },
+              });
+            }
           },
           (level) => {
             inLevelRef.current = level;
@@ -765,7 +770,7 @@ export function VoiceRoom({
       </div>
 
       {/* stage */}
-      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-5">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-5">
         <div className="relative">
           <div
             aria-hidden
@@ -812,7 +817,7 @@ export function VoiceRoom({
                 look={gaze}
                 size={280}
                 className={cn(
-                  'h-[min(58vw,280px)] w-[min(58vw,280px)] drop-shadow-2xl',
+                  'h-[min(58vw,280px,34vh)] w-[min(58vw,280px,34vh)] drop-shadow-2xl',
                   light ? 'text-ink-900' : 'text-black',
                 )}
               />
@@ -849,20 +854,31 @@ export function VoiceRoom({
           </button>
         ) : null}
 
-        {/* captions */}
+        {/* captions: a fixed-height window that shows the latest lines and fades out above */}
         {phase === 'live' || phase === 'ending' ? (
-          <div className="mt-5 w-full max-w-2xl space-y-2 text-center">
+          <div
+            className="mt-4 flex h-[6.5rem] w-full max-w-xl shrink-0 flex-col justify-end gap-1.5 overflow-hidden text-center sm:h-[7.5rem]"
+            style={{
+              maskImage: 'linear-gradient(to bottom, transparent 0, #000 28%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 28%)',
+            }}
+          >
             {captions.assistant ? (
-              <p className="font-display text-lg font-bold leading-snug text-balance sm:text-2xl">
-                {captions.assistant.length > 220
-                  ? `…${captions.assistant.slice(-220)}`
+              <p className="text-base font-semibold leading-snug text-balance sm:text-lg">
+                {captions.assistant.length > 170
+                  ? `…${captions.assistant.slice(-170)}`
                   : captions.assistant}
               </p>
             ) : null}
             {captions.user ? (
-              <p className={cn('text-sm italic', light ? 'text-ink-900/70' : 'text-white/70')}>
+              <p
+                className={cn(
+                  'truncate text-xs italic sm:text-sm',
+                  light ? 'text-ink-900/60' : 'text-white/60',
+                )}
+              >
                 {t('you')}:{' '}
-                {captions.user.length > 140 ? `…${captions.user.slice(-140)}` : captions.user}
+                {captions.user.length > 90 ? `…${captions.user.slice(-90)}` : captions.user}
               </p>
             ) : null}
           </div>
