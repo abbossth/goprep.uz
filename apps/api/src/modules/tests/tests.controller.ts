@@ -27,20 +27,43 @@ const SubmitTestAnswersSchema = z.object({
   answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
 });
 
-/** Server-controlled examiner delivery; clients cannot inject their own style prompt. */
 const EXAMINER_TTS_STYLE = 'Calm, clear, neutral British IELTS examiner voice';
 
 const TtsQuestionSchema = z.object({
-  // An IELTS speaking question (Part 2 cue cards included) fits comfortably in 600 characters.
   text: z.string().trim().min(2).max(600),
   voice: z.enum(['Kore', 'Charon', 'Puck']).default('Kore'),
 });
 
 function normalizeAnswer(value: unknown): string {
-  if (Array.isArray(value)) return value.map((v) => String(v).trim().toLowerCase()).join('|');
+  if (Array.isArray(value)) {
+    return value
+      .map((v) => String(v).trim().replace(/\s+/g, ' ').toLowerCase())
+      .join('|');
+  }
   return String(value ?? '')
     .trim()
+    .replace(/\s+/g, ' ')
     .toLowerCase();
+}
+
+function isAnswerMatch(
+  userAnswer: unknown,
+  correctAnswer: unknown,
+  acceptedVariants: unknown,
+): boolean {
+  const normalizedUser = normalizeAnswer(userAnswer);
+  if (!normalizedUser) return false;
+
+  const candidates: string[] = [];
+  if (correctAnswer !== null && correctAnswer !== undefined) {
+    candidates.push(normalizeAnswer(correctAnswer));
+  }
+  if (Array.isArray(acceptedVariants)) {
+    for (const v of acceptedVariants) {
+      candidates.push(normalizeAnswer(v));
+    }
+  }
+  return candidates.includes(normalizedUser);
 }
 
 @ApiTags('tests')
@@ -88,7 +111,14 @@ export class TestsController {
       include: {
         sections: {
           orderBy: { orderIndex: 'asc' },
-          include: {
+          select: {
+            id: true,
+            orderIndex: true,
+            title: true,
+            passageText: true,
+            audioUrl: true,
+            imageUrl: true,
+            metadata: true,
             questions: {
               orderBy: { orderIndex: 'asc' },
               select: {
@@ -108,7 +138,23 @@ export class TestsController {
     if (!test || !test.isPublished) {
       throw new NotFoundException('Test not found');
     }
-    return { test };
+
+    // Sign private R2 object keys on section audio/image if stored as object keys (not /samples/ or http URLs)
+    const sections = await Promise.all(
+      test.sections.map(async (sec) => {
+        const audioUrl =
+          sec.audioUrl && !sec.audioUrl.startsWith('/') && !sec.audioUrl.startsWith('http')
+            ? await this.storage.getPlaybackUrl(sec.audioUrl)
+            : sec.audioUrl;
+        const imageUrl =
+          sec.imageUrl && !sec.imageUrl.startsWith('/') && !sec.imageUrl.startsWith('http')
+            ? await this.storage.getPlaybackUrl(sec.imageUrl)
+            : sec.imageUrl;
+        return { ...sec, audioUrl, imageUrl };
+      }),
+    );
+
+    return { test: { ...test, sections } };
   }
 
   @ApiBearerAuth()
@@ -143,23 +189,19 @@ export class TestsController {
     const gradedItems = allQuestions.map((q) => {
       totalPoints += q.points;
       const userAnswer = parsed.data.answers[q.id] ?? '';
-      const expected = q.correctAnswer;
-      const isCorrect =
-        expected !== null &&
-        normalizeAnswer(userAnswer) !== '' &&
-        normalizeAnswer(userAnswer) === normalizeAnswer(expected);
+      const isCorrect = isAnswerMatch(userAnswer, q.correctAnswer, q.acceptedVariants);
       if (isCorrect) rawScore += q.points;
       return {
         questionId: q.id,
+        type: q.type,
         prompt: q.prompt,
         userAnswer,
-        correctAnswer: expected,
+        correctAnswer: q.correctAnswer,
         isCorrect,
         explanation: q.explanation,
       };
     });
 
-    // Scale sample test score to 40-question IELTS band conversion table
     const scaledOutOf40 = totalPoints > 0 ? Math.round((rawScore / totalPoints) * 40) : 0;
 
     const lookupTable = await this.prisma.client.bandConversionTable.findFirst({
@@ -224,7 +266,6 @@ export class TestsController {
       };
     }
 
-    // Only uncached generations cost money, so only they count against the daily budget.
     await this.quotas.assertTtsBudget(user.userId);
 
     const tts = await this.ai.generateSpeech({

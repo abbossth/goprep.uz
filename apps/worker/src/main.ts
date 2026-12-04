@@ -43,6 +43,7 @@ interface SubmissionJobData {
   kind: 'WRITING' | 'SPEAKING';
   submissionId: string;
   userId: string;
+  requestId?: string;
 }
 
 async function fetchAudioBase64(objectKey: string): Promise<string> {
@@ -64,7 +65,7 @@ async function fetchAudioBase64(objectKey: string): Promise<string> {
 }
 
 async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> {
-  const { submissionId, userId } = job.data;
+  const { submissionId, userId, requestId } = job.data;
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
     include: { audioAsset: true, test: true },
@@ -149,7 +150,7 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
       ]);
 
       logger.info(
-        { submissionId, band: computedOverall, model: result.model },
+        { requestId, submissionId, band: computedOverall, model: result.model },
         'Writing evaluated',
       );
       return;
@@ -164,6 +165,7 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
     const result = await ai.generateStructured({
       feature: 'SPEAKING',
       modelTier: 'scoring',
+      requestId,
       systemInstruction: buildSpeakingExaminerSystemPrompt(feedbackLang),
       input: [
         {
@@ -240,7 +242,10 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
       }),
     ]);
 
-    logger.info({ submissionId, band: computedOverall, model: result.model }, 'Speaking evaluated');
+    logger.info(
+      { requestId, submissionId, band: computedOverall, model: result.model },
+      'Speaking evaluated',
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown worker error';
     const state = failureState({
@@ -259,7 +264,14 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
       await refundQuota(submission.userId, submission.type, submission.createdAt);
     }
     logger.error(
-      { submissionId, err: message, attemptsMade: job.attemptsMade, final: state.final },
+      {
+        requestId,
+        submissionId,
+        err: message,
+        attemptsMade: job.attemptsMade,
+        final: state.final,
+        sentryEnabled: Boolean(process.env.SENTRY_DSN),
+      },
       'Submission evaluation failed',
     );
     throw err;
@@ -279,7 +291,10 @@ async function refundQuota(userId: string, type: string, createdAt: Date): Promi
   }
 }
 
-const worker = new Worker<SubmissionJobData>('ai-submissions', processSubmissionJob, {
+const worker = new Worker<SubmissionJobData>(
+  process.env.SUBMISSION_QUEUE_NAME || 'ai-submissions',
+  processSubmissionJob,
+  {
   connection: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
   concurrency: Number(process.env.WORKER_CONCURRENCY || 5),
   // Seconds to block waiting for jobs when the queue is empty. Higher = fewer idle Redis

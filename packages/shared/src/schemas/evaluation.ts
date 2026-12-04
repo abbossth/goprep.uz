@@ -110,5 +110,7 @@ export const CreateSpeakingSubmissionSchema = z.object({
   durationSeconds: z.number().int().min(1).max(900),
   feedbackLanguage: LocaleSchema.default('uz'),
   testId: z.string().optional(),
+  groupId: z.string().max(64).optional(),
+  partLabel: z.string().max(32).optional(),
 });
 export type CreateSpeakingSubmissionInput = z.infer<typeof CreateSpeakingSubmissionSchema>;

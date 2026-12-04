@@ -2,12 +2,16 @@
 
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Button, Card } from '@goprep/ui';
 import { apiFetch } from '@/lib/api-client';
 
 export default function OnboardingPage() {
   const { locale } = useParams<{ locale: string }>();
   const router = useRouter();
+  const t = useTranslations('onboarding');
+  const tCommon = useTranslations('common');
+
   const [targetBand, setTargetBand] = useState(7.0);
   const [examDate, setExamDate] = useState('');
   const [testType, setTestType] = useState<'ACADEMIC' | 'GENERAL_TRAINING'>('ACADEMIC');
@@ -42,16 +46,15 @@ export default function OnboardingPage() {
     <div className="mx-auto max-w-lg py-6">
       <Card className="space-y-5">
         <div>
-          <h1 className="text-2xl font-bold">Maqsadingizni belgilang</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Shaxsiy IELTS rejangiz shu ma&apos;lumotlar asosida tuziladi.
-          </p>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('subtitle')}</p>
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1">
             <label htmlFor="targetBand" className="text-sm font-medium">
-              Target Band: <span className="font-bold text-teal-600">{targetBand.toFixed(1)}</span>
+              {t('targetBand')}:{' '}
+              <span className="font-bold text-teal-600">{targetBand.toFixed(1)}</span>
             </label>
             <input
               id="targetBand"
@@ -67,7 +70,7 @@ export default function OnboardingPage() {
 
           <div className="space-y-1">
             <label htmlFor="testType" className="text-sm font-medium">
-              IELTS yo‘nalishi
+              {t('testType')}
             </label>
             <select
               id="testType"
@@ -82,7 +85,7 @@ export default function OnboardingPage() {
 
           <div className="space-y-1">
             <label htmlFor="level" className="text-sm font-medium">
-              Hozirgi darajangiz
+              {t('level')}
             </label>
             <select
               id="level"
@@ -90,7 +93,7 @@ export default function OnboardingPage() {
               onChange={(e) => setLevel(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2.5 text-sm dark:border-slate-700"
             >
-              <option value="A2">A2 (Elementary / Pre-Intermediate)</option>
+              <option value="A2">A2 (Elementary)</option>
               <option value="B1">B1 (Intermediate)</option>
               <option value="B2">B2 (Upper-Intermediate)</option>
               <option value="C1">C1 (Advanced)</option>
@@ -99,7 +102,7 @@ export default function OnboardingPage() {
 
           <div className="space-y-1">
             <label htmlFor="examDate" className="text-sm font-medium">
-              Imtihon sanasi (ixtiyoriy)
+              {t('examDate')}
             </label>
             <input
               id="examDate"
@@ -113,7 +116,7 @@ export default function OnboardingPage() {
           {error && <p className="text-xs text-rose-600">{error}</p>}
 
           <Button type="submit" className="w-full" disabled={saving}>
-            {saving ? 'Saqlanmoqda...' : 'Saqlash va boshlash'}
+            {saving ? tCommon('loading') : t('submit')}
           </Button>
         </form>
       </Card>

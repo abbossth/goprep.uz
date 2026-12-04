@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
   SetMetadata,
   UnauthorizedException,
   createParamDecorator,
@@ -12,12 +13,18 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { jwtVerify, SignJWT } from 'jose';
+import { timingSafeEqual } from 'node:crypto';
+import { PrismaService } from './prisma.service.js';
 import { RedisService } from './redis.service.js';
+
+export const SESSION_COOKIE_NAME = 'goprep_session';
+export const CSRF_COOKIE_NAME = 'goprep_csrf';
 
 export interface AuthUserPayload {
   userId: string;
   email: string;
   role: 'STUDENT' | 'TEACHER' | 'ADMIN';
+  sessionId?: string;
 }
 
 export const ROLES_KEY = 'roles';
@@ -35,10 +42,6 @@ export const CurrentUser = createParamDecorator(
 
 const MIN_JWT_SECRET_LENGTH = 32;
 
-/**
- * Returns the configured JWT secret, refusing to run with a missing, short or placeholder value.
- * There is deliberately no fallback: a public default secret would let anyone mint ADMIN tokens.
- */
 export function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET?.trim();
   if (!secret || secret.length < MIN_JWT_SECRET_LENGTH || secret.startsWith('replace_with')) {
@@ -50,16 +53,40 @@ export function getJwtSecret(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
+export function parseCookieHeader(header: string | undefined): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!header) return result;
+  for (const part of header.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const rawVal = part.slice(eqIdx + 1).trim();
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(rawVal);
+    } catch {
+      result[key] = rawVal;
+    }
+  }
+  return result;
+}
+
 export async function signApiJwt(payload: AuthUserPayload): Promise<string> {
-  return new SignJWT({
+  const builder = new SignJWT({
     email: payload.email,
     role: payload.role,
+    ...(payload.sessionId ? { sid: payload.sessionId } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(payload.userId)
     .setIssuedAt()
-    .setExpirationTime('7d')
-    .sign(getJwtSecret());
+    .setExpirationTime('7d');
+
+  if (payload.sessionId) {
+    builder.setJti(payload.sessionId);
+  }
+
+  return builder.sign(getJwtSecret());
 }
 
 export async function verifyApiJwt(token: string): Promise<AuthUserPayload> {
@@ -67,28 +94,74 @@ export async function verifyApiJwt(token: string): Promise<AuthUserPayload> {
   if (!payload.sub || typeof payload.email !== 'string' || typeof payload.role !== 'string') {
     throw new UnauthorizedException('Invalid token payload');
   }
+  const sessionId =
+    typeof payload.jti === 'string'
+      ? payload.jti
+      : typeof payload.sid === 'string'
+        ? payload.sid
+        : undefined;
   return {
     userId: payload.sub,
     email: payload.email,
     role: payload.role as AuthUserPayload['role'],
+    sessionId,
   };
+}
+
+const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+
+function verifyCsrfTokens(cookieToken: string | undefined, headerToken: string | undefined): boolean {
+  if (!cookieToken || !headerToken) return false;
+  const a = Buffer.from(cookieToken);
+  const b = Buffer.from(headerToken);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
+  constructor(@Optional() private readonly prisma?: PrismaService) {}
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request & { user?: AuthUserPayload }>();
     const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const cookieToken = cookies[SESSION_COOKIE_NAME] || null;
+    const token = bearerToken || cookieToken;
+
     if (!token) {
-      throw new UnauthorizedException('Missing Bearer token');
+      throw new UnauthorizedException('Missing authentication token');
     }
+
+    // Enforce double-submit CSRF when authenticated via ambient browser cookie on state-changing routes.
+    if (!bearerToken && cookieToken && MUTATING_METHODS.has(req.method.toUpperCase())) {
+      const csrfHeader = req.header('x-csrf-token');
+      if (!verifyCsrfTokens(cookies[CSRF_COOKIE_NAME], csrfHeader)) {
+        throw new ForbiddenException('Invalid CSRF token');
+      }
+    }
+
+    let decoded: AuthUserPayload;
     try {
-      req.user = await verifyApiJwt(token);
-      return true;
+      decoded = await verifyApiJwt(token);
     } catch {
       throw new UnauthorizedException('Invalid or expired token');
     }
+
+    // Check Session revocation if token carries a sessionId and Prisma is injected.
+    if (decoded.sessionId && this.prisma) {
+      const session = await this.prisma.client.session.findUnique({
+        where: { id: decoded.sessionId },
+        select: { expiresAt: true, userId: true },
+      });
+      if (!session || session.userId !== decoded.userId || session.expiresAt <= new Date()) {
+        throw new UnauthorizedException('Session has been revoked or expired');
+      }
+    }
+
+    req.user = decoded;
+    return true;
   }
 }
 
@@ -126,7 +199,6 @@ export class RateLimitGuard implements CanActivate {
       return true;
     } catch (err) {
       if (err instanceof HttpException) throw err;
-      // Fail-open if Redis is temporarily unreachable for rate-limit telemetry
       return true;
     }
   }

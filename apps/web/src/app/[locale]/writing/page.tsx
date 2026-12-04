@@ -1,68 +1,128 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { io } from 'socket.io-client';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Badge, BandPill, Button, Card } from '@goprep/ui';
 import { AI_SCORE_DISCLAIMER, type WritingEvaluationResult } from '@goprep/shared';
-import { apiFetch, getAuthToken, WS_BASE_URL } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 
-const SAMPLE_PROMPTS = {
-  WRITING_T1:
-    'The table summarizes the percentage of electricity generated from solar and wind sources across three pilot regions between 2015 and 2025. Summarize the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.',
-  WRITING_T2:
-    'Many universities now offer full degree programs online so students in smaller cities can study without relocating. Do the advantages of online higher education outweigh the disadvantages? Give reasons for your answer and include relevant examples.',
-};
+interface WritingTestDetail {
+  slug: string;
+  title: string;
+  testType: 'ACADEMIC' | 'GENERAL_TRAINING';
+  durationSec: number;
+  sections: Array<{
+    imageUrl: string | null;
+    passageText: string | null;
+    questions: Array<{ prompt: string }>;
+  }>;
+}
 
-interface SubmissionPayload {
-  submission: {
-    id: string;
-    status: 'QUEUED' | 'PROCESSING' | 'DONE' | 'FAILED';
-    errorMessage?: string | null;
-    evaluation?: {
-      overallBand: number;
-      model: string;
-      promptVersion: string;
-      criteria: WritingEvaluationResult['criteria'];
-      feedback: {
-        summary: string;
-        summaryUz: string;
-        inlineCorrections: WritingEvaluationResult['inlineCorrections'];
-        improvedEssay: string;
-        bandBoostTips: WritingEvaluationResult['bandBoostTips'];
-      };
-    } | null;
-  };
+interface SubmissionItem {
+  id: string;
+  type: 'WRITING_T1' | 'WRITING_T2' | 'SPEAKING';
+  testType?: 'ACADEMIC' | 'GENERAL_TRAINING' | null;
+  status: 'QUEUED' | 'PROCESSING' | 'DONE' | 'FAILED';
+  promptText: string;
+  contentText?: string | null;
+  errorMessage?: string | null;
+  createdAt: string;
+  evaluation?: {
+    overallBand: number;
+    model: string;
+    promptVersion: string;
+    criteria: WritingEvaluationResult['criteria'];
+    feedback: {
+      summary: string;
+      summaryUz: string;
+      inlineCorrections: WritingEvaluationResult['inlineCorrections'];
+      improvedEssay: string;
+      bandBoostTips: WritingEvaluationResult['bandBoostTips'];
+    };
+  } | null;
 }
 
 export default function WritingPage() {
-  const [taskType, setTaskType] = useState<'WRITING_T1' | 'WRITING_T2'>('WRITING_T2');
-  const [promptText, setPromptText] = useState(SAMPLE_PROMPTS.WRITING_T2);
+  const t = useTranslations('writing');
+  const tCommon = useTranslations('common');
+  const searchParams = useSearchParams();
+  const initialId = searchParams.get('submissionId');
+
+  const [mode, setMode] = useState<'T1_AC' | 'T1_GT' | 'T2'>('T2');
+  const [promptText, setPromptText] = useState('');
+  const [chartImageUrl, setChartImageUrl] = useState<string | null>(null);
+  const [dataSummary, setDataSummary] = useState<string | null>(null);
   const [essayText, setEssayText] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(2400);
   const [timerRunning, setTimerRunning] = useState(false);
   const [explainLang, setExplainLang] = useState<'uz' | 'en'>('uz');
-  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [submissionId, setSubmissionId] = useState<string | null>(initialId);
   const [status, setStatus] = useState<string | null>(null);
-  const [evaluation, setEvaluation] = useState<SubmissionPayload['submission']['evaluation']>(null);
+  const [evaluation, setEvaluation] = useState<SubmissionItem['evaluation']>(null);
+  const [history, setHistory] = useState<SubmissionItem[]>([]);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const taskType = mode === 'T2' ? 'WRITING_T2' : 'WRITING_T1';
+  const testType = mode === 'T1_GT' ? 'GENERAL_TRAINING' : 'ACADEMIC';
 
   const wordCount = useMemo(
     () => essayText.trim().split(/\s+/).filter(Boolean).length,
     [essayText],
   );
 
-  // Restore autosave draft
+  // Load sample prompt + chart from DB for the selected mode
   useEffect(() => {
-    const saved = window.localStorage.getItem(`goprep_draft_${taskType}`);
-    if (saved) setEssayText(saved);
-  }, [taskType]);
+    const slug =
+      mode === 'T1_AC'
+        ? 'sample-writing-task-1-solar-uzbekistan'
+        : mode === 'T1_GT'
+          ? 'sample-writing-task-1-gt-letter'
+          : 'sample-writing-task-2-remote-university';
 
-  // Autosave every change
+    apiFetch<{ test: WritingTestDetail }>(`/tests/${slug}`)
+      .then((res) => {
+        const sec = res.test.sections[0];
+        setChartImageUrl(sec?.imageUrl ?? null);
+        setDataSummary(sec?.passageText ?? null);
+        setPromptText(sec?.questions[0]?.prompt ?? '');
+      })
+      .catch(() => undefined);
+  }, [mode]);
+
+  // Load past Writing submissions
   useEffect(() => {
-    window.localStorage.setItem(`goprep_draft_${taskType}`, essayText);
-  }, [essayText, taskType]);
+    apiFetch<{ items: SubmissionItem[] }>('/submissions')
+      .then((res) => {
+        setHistory(res.items.filter((s) => s.type === 'WRITING_T1' || s.type === 'WRITING_T2'));
+      })
+      .catch(() => undefined);
+  }, [status]);
 
-  // Countdown timer
+  // Open submission if passed in URL or clicked from history
+  useEffect(() => {
+    if (!initialId) return;
+    apiFetch<{ submission: SubmissionItem }>(`/submissions/${initialId}`)
+      .then((res) => {
+        setPromptText(res.submission.promptText);
+        setEssayText(res.submission.contentText ?? '');
+        setStatus(res.submission.status);
+        setEvaluation(res.submission.evaluation ?? null);
+      })
+      .catch(() => undefined);
+  }, [initialId]);
+
+  useEffect(() => {
+    if (initialId) return;
+    const saved = window.localStorage.getItem(`goprep_draft_${mode}`);
+    if (saved !== null) setEssayText(saved);
+  }, [mode, initialId]);
+
+  useEffect(() => {
+    window.localStorage.setItem(`goprep_draft_${mode}`, essayText);
+  }, [essayText, mode]);
+
   useEffect(() => {
     if (!timerRunning) return;
     const id = setInterval(() => {
@@ -71,31 +131,12 @@ export default function WritingPage() {
     return () => clearInterval(id);
   }, [timerRunning]);
 
-  // WebSocket + polling fallback for async BullMQ job completion
+  // Poll submission status every 3s
   useEffect(() => {
     if (!submissionId) return;
-    const token = getAuthToken();
-    // WS_BASE_URL='disabled' on hosts without WebSockets (Vercel); polling below still works.
-    const socket =
-      token && WS_BASE_URL !== 'disabled'
-        ? io(`${WS_BASE_URL}/ws`, { auth: { token }, transports: ['websocket'] })
-        : null;
-
-    socket?.on('submission:update', (evt: { submissionId: string; status: string }) => {
-      if (evt.submissionId === submissionId) {
-        setStatus(evt.status);
-        if (evt.status === 'DONE' || evt.status === 'FAILED') {
-          apiFetch<SubmissionPayload>(`/submissions/${submissionId}`).then((res) => {
-            setEvaluation(res.submission.evaluation ?? null);
-            if (res.submission.errorMessage) setError(res.submission.errorMessage);
-          });
-        }
-      }
-    });
-
     const pollId = setInterval(async () => {
       try {
-        const res = await apiFetch<SubmissionPayload>(`/submissions/${submissionId}`);
+        const res = await apiFetch<{ submission: SubmissionItem }>(`/submissions/${submissionId}`);
         setStatus(res.submission.status);
         if (res.submission.status === 'DONE') {
           setEvaluation(res.submission.evaluation ?? null);
@@ -108,18 +149,16 @@ export default function WritingPage() {
         // Ignore transient poll errors
       }
     }, 3000);
-
-    return () => {
-      socket?.disconnect();
-      clearInterval(pollId);
-    };
+    return () => clearInterval(pollId);
   }, [submissionId]);
 
-  function switchTask(next: 'WRITING_T1' | 'WRITING_T2') {
-    setTaskType(next);
-    setPromptText(SAMPLE_PROMPTS[next]);
-    setSecondsLeft(next === 'WRITING_T1' ? 1200 : 2400);
+  function switchMode(next: 'T1_AC' | 'T1_GT' | 'T2') {
+    setMode(next);
+    setSecondsLeft(next === 'T2' ? 2400 : 1200);
     setTimerRunning(false);
+    setEvaluation(null);
+    setSubmissionId(null);
+    setStatus(null);
   }
 
   async function handleSubmit() {
@@ -127,12 +166,12 @@ export default function WritingPage() {
     setEvaluation(null);
     setStatus('QUEUED');
     try {
-      const totalDuration = (taskType === 'WRITING_T1' ? 1200 : 2400) - secondsLeft;
+      const totalDuration = (mode === 'T2' ? 2400 : 1200) - secondsLeft;
       const res = await apiFetch<{ submissionId: string; status: string }>('/submissions/writing', {
         method: 'POST',
         body: JSON.stringify({
           taskType,
-          testType: 'ACADEMIC',
+          testType,
           promptText,
           essayText,
           durationSeconds: Math.max(0, totalDuration),
@@ -143,8 +182,18 @@ export default function WritingPage() {
       setStatus(res.status);
     } catch (err) {
       setStatus(null);
-      setError(err instanceof Error ? err.message : 'Topshirishda xatolik');
+      setError(err instanceof Error ? err.message : 'Submission error');
     }
+  }
+
+  function copyFeedback() {
+    if (!evaluation) return;
+    const summary = explainLang === 'uz' ? evaluation.feedback.summaryUz : evaluation.feedback.summary;
+    const text = `GoPrep.uz Writing Estimate: Band ${evaluation.overallBand}\n\n${summary}\n\nImproved Essay:\n${evaluation.feedback.improvedEssay}`;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
   }
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
@@ -152,34 +201,41 @@ export default function WritingPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
-          <h1 className="text-2xl font-bold">Writing Checker (Task 1 &amp; 2)</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-xs text-slate-500">{AI_SCORE_DISCLAIMER}</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            variant={taskType === 'WRITING_T1' ? 'primary' : 'outline'}
-            onClick={() => switchTask('WRITING_T1')}
+            variant={mode === 'T1_AC' ? 'primary' : 'outline'}
+            onClick={() => switchMode('T1_AC')}
           >
-            Task 1 (20 min)
+            {t('task1Academic')}
           </Button>
           <Button
             size="sm"
-            variant={taskType === 'WRITING_T2' ? 'primary' : 'outline'}
-            onClick={() => switchTask('WRITING_T2')}
+            variant={mode === 'T1_GT' ? 'primary' : 'outline'}
+            onClick={() => switchMode('T1_GT')}
           >
-            Task 2 (40 min)
+            {t('task1Gt')}
+          </Button>
+          <Button
+            size="sm"
+            variant={mode === 'T2' ? 'primary' : 'outline'}
+            onClick={() => switchMode('T2')}
+          >
+            {t('task2')}
           </Button>
         </div>
       </div>
 
-      <Card className="space-y-4">
+      <Card className="space-y-4 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge tone="teal">
-            So‘zlar: {wordCount} / {taskType === 'WRITING_T1' ? '150+' : '250+'}
+            {t('words')}: {wordCount} / {taskType === 'WRITING_T1' ? '150+' : '250+'}
           </Badge>
           <div className="flex items-center gap-2">
             <span className="font-mono text-sm font-bold tabular-nums">
@@ -191,9 +247,16 @@ export default function WritingPage() {
           </div>
         </div>
 
+        {chartImageUrl && (
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800">
+            <img src={chartImageUrl} alt="Task 1 Academic Chart" className="mx-auto max-h-72 w-auto" />
+            {dataSummary && <p className="mt-2 text-xs text-slate-600">{dataSummary}</p>}
+          </div>
+        )}
+
         <div className="space-y-1">
           <label htmlFor="prompt" className="text-xs font-semibold uppercase text-slate-500">
-            Savol (Prompt)
+            {t('promptLabel')}
           </label>
           <textarea
             id="prompt"
@@ -206,21 +269,21 @@ export default function WritingPage() {
 
         <div className="space-y-1">
           <label htmlFor="essay" className="text-xs font-semibold uppercase text-slate-500">
-            Insho matni (avtomatik saqlanadi)
+            {t('essayLabel')}
           </label>
           <textarea
             id="essay"
             rows={12}
             value={essayText}
             onChange={(e) => setEssayText(e.target.value)}
-            placeholder="Write your IELTS essay here..."
+            placeholder={t('essayPlaceholder')}
             className="w-full rounded-xl border border-slate-300 bg-transparent p-3.5 text-sm leading-relaxed dark:border-slate-700"
           />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
-            <span>Izoh tili:</span>
+            <span>{t('explainLang')}</span>
             <Button
               size="sm"
               variant={explainLang === 'uz' ? 'primary' : 'outline'}
@@ -237,10 +300,18 @@ export default function WritingPage() {
             </Button>
           </div>
 
-          <Button onClick={handleSubmit} disabled={wordCount < 5 || status === 'QUEUED' || status === 'PROCESSING'}>
+          <Button
+            onClick={handleSubmit}
+            disabled={
+              promptText.trim().length < 10 ||
+              wordCount < 5 ||
+              status === 'QUEUED' ||
+              status === 'PROCESSING'
+            }
+          >
             {status === 'QUEUED' || status === 'PROCESSING'
-              ? `Tekshirilmoqda (${status})...`
-              : 'AI tekshiruvga yuborish'}
+              ? t('submitting', { status })
+              : t('submit')}
           </Button>
         </div>
 
@@ -252,10 +323,18 @@ export default function WritingPage() {
           <Card className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <BandPill band={evaluation.overallBand} label="Writing Estimate" />
-              <span className="text-xs text-slate-500">
-                Model: {evaluation.model} · Prompt {evaluation.promptVersion}
-              </span>
+              <div className="flex items-center gap-2 print:hidden">
+                <Button size="sm" variant="outline" onClick={copyFeedback}>
+                  {copied ? tCommon('copied') : tCommon('copy')}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => window.print()}>
+                  {tCommon('printPdf')}
+                </Button>
+              </div>
             </div>
+            <p className="text-xs text-slate-500">
+              Model: {evaluation.model} · Prompt {evaluation.promptVersion}
+            </p>
             <p className="text-sm leading-relaxed">
               {explainLang === 'uz' ? evaluation.feedback.summaryUz : evaluation.feedback.summary}
             </p>
@@ -269,13 +348,13 @@ export default function WritingPage() {
                   <h3 className="text-sm font-bold capitalize">{key}</h3>
                   <BandPill band={crit.band} />
                 </div>
-                <p className="text-xs font-semibold text-emerald-600">Strengths</p>
+                <p className="text-xs font-semibold text-emerald-600">{t('strengths')}</p>
                 <ul className="list-disc pl-4 text-xs text-slate-600 dark:text-slate-300">
                   {crit.strengths.map((s, i) => (
                     <li key={i}>{s}</li>
                   ))}
                 </ul>
-                <p className="text-xs font-semibold text-amber-600">Weaknesses &amp; Quotes</p>
+                <p className="text-xs font-semibold text-amber-600">{t('weaknesses')}</p>
                 <ul className="list-disc pl-4 text-xs text-slate-600 dark:text-slate-300">
                   {crit.weaknesses.map((w, i) => (
                     <li key={i}>{w}</li>
@@ -291,10 +370,13 @@ export default function WritingPage() {
           </div>
 
           <Card className="space-y-3">
-            <h3 className="text-base font-bold">Inline Corrections</h3>
+            <h3 className="text-base font-bold">{t('inlineCorrections')}</h3>
             <div className="space-y-2">
               {evaluation.feedback.inlineCorrections.map((item, idx) => (
-                <div key={idx} className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800"
+                >
                   <p className="line-through text-rose-600">{item.original}</p>
                   <p className="font-semibold text-emerald-600">{item.suggestion}</p>
                   <p className="mt-1 text-slate-600 dark:text-slate-300">
@@ -306,7 +388,7 @@ export default function WritingPage() {
           </Card>
 
           <Card className="space-y-3">
-            <h3 className="text-base font-bold">+0.5 / +1.0 Band Boost Plan</h3>
+            <h3 className="text-base font-bold">{t('boostPlan')}</h3>
             <ul className="space-y-2 text-sm">
               {evaluation.feedback.bandBoostTips.map((tip, i) => (
                 <li key={i} className="flex items-start gap-2">
@@ -317,13 +399,55 @@ export default function WritingPage() {
             </ul>
           </Card>
 
-          <Card className="space-y-2">
-            <h3 className="text-base font-bold">Improved Model Version</h3>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-              {evaluation.feedback.improvedEssay}
-            </p>
+          <Card className="space-y-3">
+            <h3 className="text-base font-bold">{t('sideBySide')}</h3>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <p className="mb-2 text-xs font-bold uppercase text-slate-500">{t('yourEssay')}</p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  {essayText}
+                </p>
+              </div>
+              <div className="rounded-xl border border-teal-200 bg-teal-50/30 p-3 dark:border-teal-900 dark:bg-teal-950/20">
+                <p className="mb-2 text-xs font-bold uppercase text-teal-700 dark:text-teal-300">
+                  {t('improvedEssay')}
+                </p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {evaluation.feedback.improvedEssay}
+                </p>
+              </div>
+            </div>
           </Card>
         </div>
+      )}
+
+      {history.length > 0 && (
+        <Card className="space-y-3 print:hidden">
+          <h2 className="text-base font-bold">{t('history')}</h2>
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {history.slice(0, 8).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setPromptText(item.promptText);
+                  setEssayText(item.contentText ?? '');
+                  setStatus(item.status);
+                  setEvaluation(item.evaluation ?? null);
+                  setSubmissionId(item.id);
+                }}
+                className="flex w-full items-center justify-between py-2.5 text-left text-sm hover:opacity-80 cursor-pointer"
+              >
+                <span className="truncate pr-3">
+                  {item.type} · {item.promptText.slice(0, 65)}...
+                </span>
+                <span className="shrink-0 font-bold">
+                  {item.evaluation ? `Band ${item.evaluation.overallBand.toFixed(1)}` : item.status}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Card>
       )}
     </div>
   );

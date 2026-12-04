@@ -230,8 +230,29 @@ export class AiService {
   }
 
   async generateStructured<T extends z.ZodTypeAny>(
-    options: StructuredCallOptions<T>,
+    options: StructuredCallOptions<T> & { requestId?: string },
   ): Promise<{ data: z.infer<T>; model: string; promptVersion: string; usage: AiUsageRecord }> {
+    if (process.env.AI_FAKE === 'true') {
+      const fakeData = buildFakeStructuredPayload(options.feature);
+      const validated = options.schema.parse(fakeData);
+      const usage: AiUsageRecord = {
+        feature: options.feature,
+        model: 'ai-fake-fixture',
+        promptVersion: PROMPT_VERSION,
+        inputTokens: 100,
+        outputTokens: 150,
+        audioSeconds: 0,
+        estimatedCostUsd: 0,
+      };
+      await this.usageLogger?.(usage);
+      return {
+        data: validated,
+        model: 'ai-fake-fixture',
+        promptVersion: PROMPT_VERSION,
+        usage,
+      };
+    }
+
     const primaryModel =
       options.modelTier === 'fast' ? this.config.fastModel : this.config.scoringModel;
     const candidateModels =
@@ -311,6 +332,19 @@ export class AiService {
   }
 
   async generateSpeech(options: TtsGenerateOptions): Promise<TtsGenerateResult> {
+    if (process.env.AI_FAKE === 'true') {
+      // Minimal valid 44-byte silent PCM WAV header for CI/e2e audio playback
+      const wavHeader = Buffer.from(
+        'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=',
+        'base64',
+      );
+      return {
+        audioBuffer: wavHeader,
+        mimeType: 'audio/wav',
+        model: 'ai-fake-tts',
+      };
+    }
+
     const models = [this.config.ttsModel, this.config.ttsFallbackModel];
     let lastError: unknown;
 
@@ -476,3 +510,120 @@ export class AiService {
     }
   }
 }
+
+function buildFakeStructuredPayload(feature: string): unknown {
+  if (feature === 'SPEAKING') {
+    return {
+      transcript:
+        'Well, um, I prefer studying in the morning because my mind is fresh and I can focus better.',
+      fillerWordsCount: 1,
+      fillerWordsDetected: ['um'],
+      speakingRateWpm: 128,
+      transcriptIssues: [
+        {
+          excerpt: 'Well, um, I prefer studying',
+          issueType: 'fluency',
+          suggestion: 'Actually, I much prefer studying',
+          explanation: 'Avoid filler hesitation at the start of an answer.',
+        },
+      ],
+      criteria: {
+        fluencyCoherence: {
+          band: 6.5,
+          strengths: ['Natural pacing with clear linking'],
+          weaknesses: ['Occasional hesitation marker'],
+          evidenceQuotes: ['because my mind is fresh'],
+        },
+        lexicalResource: {
+          band: 6.5,
+          strengths: ['Appropriate everyday collocations'],
+          weaknesses: ['Could include more idiomatic range'],
+          evidenceQuotes: ['focus better'],
+        },
+        grammaticalRange: {
+          band: 6.5,
+          strengths: ['Accurate complex clause'],
+          weaknesses: ['Limited variety of tenses in short clip'],
+          evidenceQuotes: ['because my mind is fresh and I can focus better'],
+        },
+        pronunciation: {
+          band: 6.5,
+          strengths: ['Clear word stress'],
+          weaknesses: ['Slightly flat intonation on final clause'],
+          evidenceQuotes: ['prefer studying in the morning'],
+        },
+      },
+      overallBand: 6.5,
+      summary: 'Clear and coherent Band 6.5 speaking response.',
+      tips: ['Replace hesitation fillers with short natural discourse markers.'],
+    };
+  }
+
+  if (feature === 'TUTOR_CHAT') {
+    return {
+      reply:
+        "Salom! Writing Task 2 da Coherence & Cohesion balini oshirish uchun har bir abzatsni aniq topic sentence bilan boshlang va fikrlarni misollar bilan bog‘lang.",
+      followUpSuggestions: [
+        'Menga Band 7.5 kirish qismi namunasini ko‘rsat',
+        'Oxirgi inshomdagi xatolarni tushuntir',
+      ],
+    };
+  }
+
+  return {
+    criteria: {
+      taskResponse: {
+        band: 6.5,
+        strengths: ['Addresses the prompt directly with a clear position'],
+        weaknesses: ['Second supporting argument could be developed further'],
+        evidenceQuotes: ['Online university education offers flexibility for students'],
+      },
+      coherenceCohesion: {
+        band: 6.5,
+        strengths: ['Logical paragraphing and clear progression'],
+        weaknesses: ['Repetitive transition phrases'],
+        evidenceQuotes: ['Online university education'],
+      },
+      lexicalResource: {
+        band: 6.0,
+        strengths: ['Relevant academic vocabulary'],
+        weaknesses: ['Some word repetition across paragraphs'],
+        evidenceQuotes: ['flexibility for students across Uzbekistan'],
+      },
+      grammaticalRange: {
+        band: 6.5,
+        strengths: ['Accurate complex sentence structures'],
+        weaknesses: ['Minor article and punctuation slips'],
+        evidenceQuotes: ['offers flexibility for students'],
+      },
+    },
+    overallBand: 6.5,
+    summary: 'Solid Band 6.5 essay with clear structure and room for richer lexis.',
+    summaryUz:
+      'Tuzilishi aniq Band 6.5 darajadagi insho; lug‘at boyligini oshirish bilan 7.0+ ga chiqish mumkin.',
+    inlineCorrections: [
+      {
+        original: 'Online university education offers flexibility',
+        suggestion: 'Remote higher education provides considerable flexibility',
+        explanation: 'Use stronger academic collocations to raise Lexical Resource.',
+        explanationUz: 'Lexical Resource balini oshirish uchun akademik kollokatsiyadan foydalaning.',
+        category: 'vocabulary',
+      },
+    ],
+    improvedEssay:
+      'Remote higher education provides considerable flexibility for learners residing in regional cities across Uzbekistan, enabling them to pursue accredited degrees without incurring relocation expenses.',
+    bandBoostTips: [
+      {
+        targetDelta: '+0.5',
+        action: 'Include one concrete, specific example in each body paragraph.',
+        actionUz: 'Har bir asosiy abzatsga bitta aniq hayotiy misol qo‘shing.',
+      },
+      {
+        targetDelta: '+1.0',
+        action: 'Vary sentence openings and replace repeated nouns with synonyms.',
+        actionUz: 'Gap boshlanishlarini xilma-xil qiling va takroriy so‘zlarni sinonimlar bilan almashtiring.',
+      },
+    ],
+  };
+}
+

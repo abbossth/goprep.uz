@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" role="img" aria-label="Sample bar chart of solar and wind electricity share across three regions">
+  <rect width="640" height="320" fill="#f8fafc" rx="12" />
+  <text x="24" y="34" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#0f172a">Renewable Electricity Share (%) — 2015, 2020, 2025 (Sample)</text>
+  <line x1="60" y1="260" x2="600" y2="260" stroke="#94a3b8" stroke-width="2" />
+  <line x1="60" y1="60" x2="60" y2="260" stroke="#94a3b8" stroke-width="2" />
+  <text x="28" y="264" font-family="system-ui, sans-serif" font-size="11" fill="#475569">0%</text>
+  <text x="22" y="198" font-family="system-ui, sans-serif" font-size="11" fill="#475569">10%</text>
+  <text x="22" y="132" font-family="system-ui, sans-serif" font-size="11" fill="#475569">20%</text>
+  <text x="22" y="66" font-family="system-ui, sans-serif" font-size="11" fill="#475569">30%</text>
+  <!-- Region A: Solar 4, 11, 24; Wind 6, 9, 15 -->
+  <rect x="85" y="234" width="22" height="26" fill="#0d9488" />
+  <rect x="110" y="188" width="22" height="72" fill="#0d9488" />
+  <rect x="135" y="102" width="22" height="158" fill="#0d9488" />
+  <rect x="162" y="220" width="22" height="40" fill="#0284c7" />
+  <rect x="187" y="201" width="22" height="59" fill="#0284c7" />
+  <rect x="212" y="161" width="22" height="99" fill="#0284c7" />
+  <text x="135" y="284" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Region A</text>
+  <!-- Region B: Solar 2, 8, 19; Wind 3, 5, 10 -->
+  <rect x="265" y="247" width="22" height="13" fill="#0d9488" />
+  <rect x="290" y="207" width="22" height="53" fill="#0d9488" />
+  <rect x="315" y="135" width="22" height="125" fill="#0d9488" />
+  <rect x="342" y="240" width="22" height="20" fill="#0284c7" />
+  <rect x="367" y="227" width="22" height="33" fill="#0284c7" />
+  <rect x="392" y="194" width="22" height="66" fill="#0284c7" />
+  <text x="315" y="284" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Region B</text>
+  <!-- Region C: Solar 5, 14, 28; Wind 8, 12, 17 -->
+  <rect x="445" y="227" width="22" height="33" fill="#0d9488" />
+  <rect x="470" y="168" width="22" height="92" fill="#0d9488" />
+  <rect x="495" y="75" width="22" height="185" fill="#0d9488" />
+  <rect x="522" y="207" width="22" height="53" fill="#0284c7" />
+  <rect x="547" y="181" width="22" height="79" fill="#0284c7" />
+  <rect x="572" y="148" width="22" height="112" fill="#0284c7" />
+  <text x="495" y="284" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Region C</text>
+  <!-- Legend -->
+  <rect x="420" y="42" width="12" height="12" fill="#0d9488" />
+  <text x="438" y="52" font-family="system-ui, sans-serif" font-size="11" fill="#334155">Solar (15/20/25)</text>
+  <rect x="530" y="42" width="12" height="12" fill="#0284c7" />
+  <text x="548" y="52" font-family="system-ui, sans-serif" font-size="11" fill="#334155">Wind (15/20/25)</text>
+</svg>

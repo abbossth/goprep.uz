@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -32,6 +34,10 @@ import { QuotasService } from '../quotas/quotas.service.js';
 const CreateConversationSchema = z.object({
   title: z.string().min(1).max(120).optional(),
   persona: z.enum(['friendly', 'strict_examiner', 'motivational']).default('friendly'),
+});
+
+const RenameConversationSchema = z.object({
+  title: z.string().trim().min(1).max(120),
 });
 
 const SendTutorMessageSchema = z.object({
@@ -86,6 +92,39 @@ export class TutorController {
     return { conversation };
   }
 
+  @Patch('conversations/:id')
+  async renameConversation(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = RenameConversationSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    const existing = await this.prisma.client.tutorConversation.findFirst({
+      where: { id, userId: user.userId },
+    });
+    if (!existing) throw new NotFoundException('Conversation not found');
+
+    const conversation = await this.prisma.client.tutorConversation.update({
+      where: { id },
+      data: { title: parsed.data.title },
+    });
+    return { conversation };
+  }
+
+  @Delete('conversations/:id')
+  async deleteConversation(@CurrentUser() user: AuthUserPayload, @Param('id') id: string) {
+    const existing = await this.prisma.client.tutorConversation.findFirst({
+      where: { id, userId: user.userId },
+    });
+    if (!existing) throw new NotFoundException('Conversation not found');
+
+    await this.prisma.client.tutorConversation.delete({ where: { id } });
+    return { deleted: true };
+  }
+
   @Post('conversations/:id/messages')
   async sendMessage(
     @CurrentUser() user: AuthUserPayload,
@@ -117,14 +156,29 @@ export class TutorController {
       },
     });
 
-    const recentEval = await this.prisma.client.evaluation.findFirst({
-      where: { submission: { userId: user.userId } },
-      orderBy: { createdAt: 'desc' },
-    });
+    const [recentEvals, wrongAnswers] = await Promise.all([
+      this.prisma.client.evaluation.findMany({
+        where: { submission: { userId: user.userId } },
+        orderBy: { createdAt: 'desc' },
+        take: 3,
+      }),
+      this.prisma.client.answer.findMany({
+        where: { attempt: { userId: user.userId }, isCorrect: false },
+        include: { question: { select: { type: true, prompt: true, correctAnswer: true } } },
+        take: 5,
+      }),
+    ]);
 
-    const recentMistakesSummary = recentEval
-      ? `Latest AI evaluation overallBand=${recentEval.overallBand}, feedback=${JSON.stringify(recentEval.feedback).slice(0, 800)}`
-      : undefined;
+    const evalSummary = recentEvals
+      .map((ev) => `Band ${ev.overallBand}: ${JSON.stringify(ev.feedback).slice(0, 350)}`)
+      .join('\n');
+    const answerSummary = wrongAnswers
+      .map(
+        (ans) =>
+          `Missed ${ans.question.type}: "${ans.question.prompt.slice(0, 90)}" (user=${JSON.stringify(ans.response)}, expected=${JSON.stringify(ans.question.correctAnswer)})`,
+      )
+      .join('\n');
+    const recentMistakesSummary = [evalSummary, answerSummary].filter(Boolean).join('\n') || undefined;
 
     const persona = (parsed.data.persona ?? conversation.persona) as TutorPersona;
     const systemPrompt = buildTutorSystemPrompt({
@@ -148,7 +202,6 @@ export class TutorController {
         userId: user.userId,
       })
       .catch(async (err: unknown) => {
-        // No reply was produced, so the message should not count against the weekly limit.
         await this.quotas.release(user.userId, 'TUTOR_MESSAGE').catch(() => undefined);
         throw err;
       });

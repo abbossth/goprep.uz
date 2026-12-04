@@ -5,20 +5,28 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Menu, Moon, Sun, Monitor, X } from 'lucide-react';
-import { getAuthToken, setAuthToken } from '../lib/api-client';
+import { apiFetch } from '../lib/api-client';
 
 type ThemePreference = 'light dark' | 'light' | 'dark';
+
+interface AuthMeUser {
+  id: string;
+  role: 'STUDENT' | 'TEACHER' | 'ADMIN';
+}
 
 export function Navbar({ locale }: { locale: string }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [hasToken, setHasToken] = useState(false);
+  const [user, setUser] = useState<AuthMeUser | null>(null);
   const [theme, setTheme] = useState<ThemePreference>('light dark');
 
   useEffect(() => {
-    setHasToken(Boolean(getAuthToken()));
+    apiFetch<{ user: AuthMeUser }>('/auth/me')
+      .then((res) => setUser(res.user))
+      .catch(() => setUser(null));
+
     const stored = window.localStorage.getItem('color-scheme') as ThemePreference | null;
     if (stored === 'light' || stored === 'dark') {
       setTheme(stored);
@@ -50,17 +58,23 @@ export function Navbar({ locale }: { locale: string }) {
     }
   }
 
+  async function handleLogout() {
+    await apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined);
+    setUser(null);
+    router.push(`/${locale}`);
+  }
+
   const navItems = [
     { href: `/${locale}/dashboard`, label: t('dashboard') },
     { href: `/${locale}/writing`, label: t('writing') },
     { href: `/${locale}/speaking`, label: t('speaking') },
     { href: `/${locale}/practice`, label: t('practice') },
     { href: `/${locale}/tutor`, label: t('tutor') },
-    { href: `/${locale}/admin`, label: t('admin') },
+    ...(user?.role === 'ADMIN' ? [{ href: `/${locale}/admin`, label: t('admin') }] : []),
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/85">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md print:hidden dark:border-slate-800 dark:bg-slate-950/85">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <Link
           href={`/${locale}`}
@@ -112,7 +126,7 @@ export function Navbar({ locale }: { locale: string }) {
           <button
             type="button"
             onClick={cycleTheme}
-            aria-label="Toggle color theme"
+            aria-label={t('toggleTheme')}
             title={`Theme: ${theme}`}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
           >
@@ -125,14 +139,10 @@ export function Navbar({ locale }: { locale: string }) {
             )}
           </button>
 
-          {hasToken ? (
+          {user ? (
             <button
               type="button"
-              onClick={() => {
-                setAuthToken(null);
-                setHasToken(false);
-                router.push(`/${locale}`);
-              }}
+              onClick={handleLogout}
               className="hidden rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 md:inline-flex dark:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
             >
               {t('logout')}
@@ -149,7 +159,7 @@ export function Navbar({ locale }: { locale: string }) {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            aria-label="Toggle navigation menu"
+            aria-label={t('toggleMenu')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 md:hidden dark:border-slate-800"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -170,13 +180,26 @@ export function Navbar({ locale }: { locale: string }) {
                 {item.label}
               </Link>
             ))}
-            <Link
-              href={`/${locale}/auth`}
-              onClick={() => setOpen(false)}
-              className="mt-1 rounded-xl bg-teal-600 px-3 py-2.5 text-center text-sm font-semibold text-white"
-            >
-              {hasToken ? t('dashboard') : t('login')}
-            </Link>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  void handleLogout();
+                }}
+                className="mt-1 rounded-xl border border-slate-300 px-3 py-2 text-center text-sm font-semibold dark:border-slate-700"
+              >
+                {t('logout')}
+              </button>
+            ) : (
+              <Link
+                href={`/${locale}/auth`}
+                onClick={() => setOpen(false)}
+                className="mt-1 rounded-xl bg-teal-600 px-3 py-2.5 text-center text-sm font-semibold text-white"
+              >
+                {t('login')}
+              </Link>
+            )}
           </div>
         </div>
       )}

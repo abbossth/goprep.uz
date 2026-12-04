@@ -1,18 +1,20 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Queue, QueueEvents } from 'bullmq';
 
-export const SUBMISSION_QUEUE_NAME = 'ai-submissions';
+export const SUBMISSION_QUEUE_NAME = process.env.SUBMISSION_QUEUE_NAME || 'ai-submissions';
 
 export interface WritingJobPayload {
   kind: 'WRITING';
   submissionId: string;
   userId: string;
+  requestId?: string;
 }
 
 export interface SpeakingJobPayload {
   kind: 'SPEAKING';
   submissionId: string;
   userId: string;
+  requestId?: string;
 }
 
 export type SubmissionJobPayload = WritingJobPayload | SpeakingJobPayload;
@@ -20,11 +22,6 @@ export type SubmissionJobPayload = WritingJobPayload | SpeakingJobPayload;
 @Injectable()
 export class QueueService implements OnModuleDestroy {
   public readonly submissionsQueue: Queue<SubmissionJobPayload>;
-  /**
-   * Live job events for the WebSocket gateway. Null when REALTIME_EVENTS=false (e.g. on
-   * serverless platforms without WebSockets), which also avoids a permanently blocking
-   * Redis stream reader; clients then rely on polling.
-   */
   public readonly submissionEvents: QueueEvents | null;
   private readonly connection: { url: string };
 
@@ -39,13 +36,13 @@ export class QueueService implements OnModuleDestroy {
           delay: 2000,
         },
         removeOnComplete: 500,
-        removeOnFail: false, // Retain failed jobs for admin dead-letter inspection
+        removeOnFail: false,
       },
     });
     this.submissionEvents =
-      process.env.REALTIME_EVENTS === 'false'
-        ? null
-        : new QueueEvents(SUBMISSION_QUEUE_NAME, { connection: this.connection });
+      process.env.REALTIME_EVENTS === 'true'
+        ? new QueueEvents(SUBMISSION_QUEUE_NAME, { connection: this.connection })
+        : null;
   }
 
   async enqueueSubmission(payload: SubmissionJobPayload): Promise<string> {
@@ -73,6 +70,13 @@ export class QueueService implements OnModuleDestroy {
     const job = await this.submissionsQueue.getJob(jobId);
     if (!job) return false;
     await job.retry();
+    return true;
+  }
+
+  async discardFailedJob(jobId: string): Promise<boolean> {
+    const job = await this.submissionsQueue.getJob(jobId);
+    if (!job) return false;
+    await job.remove();
     return true;
   }
 

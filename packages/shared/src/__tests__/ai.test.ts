@@ -221,4 +221,35 @@ describe('AiService', () => {
     // Once open, the primary is skipped entirely: 5 failing primary calls + 6 fallback calls.
     expect(createMock).toHaveBeenCalledTimes(11);
   });
+
+  it('returns deterministic fixtures with zero cost when AI_FAKE=true', async () => {
+    const prev = process.env.AI_FAKE;
+    process.env.AI_FAKE = 'true';
+    try {
+      const createMock = vi.fn();
+      const service = new AiService(
+        loadAiConfigFromEnv({ GEMINI_API_KEY: 'unused' }),
+        undefined,
+        { interactions: { create: createMock }, authTokens: { create: vi.fn() } },
+      );
+
+      const writing = await service.generateStructured({
+        feature: 'WRITING_T2',
+        systemInstruction: 'Grade',
+        input: 'Essay',
+        schema: WritingEvaluationSchema,
+      });
+      expect(writing.model).toBe('ai-fake-fixture');
+      expect(writing.usage.estimatedCostUsd).toBe(0);
+      expect(writing.data.overallBand).toBe(6.5);
+
+      const tts = await service.generateSpeech({ text: 'Hello' });
+      expect(tts.model).toBe('ai-fake-tts');
+      expect(tts.mimeType).toBe('audio/wav');
+      expect(createMock).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.AI_FAKE;
+      else process.env.AI_FAKE = prev;
+    }
+  });
 });

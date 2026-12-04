@@ -2,14 +2,9 @@ import 'reflect-metadata';
 import './load-env.js';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import pino from 'pino';
 import { AppModule } from './app.module.js';
 import { getJwtSecret } from './common/auth.guard.js';
-
-const logger = pino({
-  level: process.env.LOG_LEVEL || 'info',
-  base: { service: 'goprep-api' },
-});
+import { apiLogger, requestIdMiddleware } from './common/observability.js';
 
 async function bootstrap() {
   // Fail fast on a missing/weak JWT secret instead of discovering it on the first request.
@@ -18,6 +13,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log'],
   });
+  app.use(requestIdMiddleware);
 
   // On Vercel the API shares the web origin and is mounted under a path (e.g. /api/v1);
   // locally it runs at the root of its own port.
@@ -31,7 +27,7 @@ async function bootstrap() {
     origin: allowedOrigin.split(',').map((o) => o.trim()),
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id'],
   });
 
   const swaggerConfig = new DocumentBuilder()
@@ -47,10 +43,10 @@ async function bootstrap() {
   // PORT is injected by container platforms (Vercel, Cloud Run); API_PORT is for local dev.
   const port = Number(process.env.PORT || process.env.API_PORT || 4000);
   await app.listen(port, '0.0.0.0');
-  logger.info({ port }, 'GoPrep.uz API listening');
+  apiLogger.info({ port }, 'GoPrep.uz API listening');
 }
 
 bootstrap().catch((err) => {
-  logger.error({ err }, 'Failed to start GoPrep.uz API');
+  apiLogger.error({ err }, 'Failed to start GoPrep.uz API');
   process.exit(1);
 });

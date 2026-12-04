@@ -53,7 +53,8 @@ All environment variables are documented in [`.env.example`](.env.example):
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `JWT_SECRET`, `CSRF_SECRET` | Auth secrets & API JWT verification |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials (optional) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Telegram Login Widget verification (optional) |
-| `WEB_PORT`, `API_PORT`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`, `CORS_ORIGIN` | Service ports and public endpoints |
+| `WEB_PORT`, `API_PORT`, `APP_BASE_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`, `CORS_ORIGIN`, `COOKIE_SECURE`, `SSE_EVENTS`, `AI_FAKE` | Service ports, endpoints, cookie security, optional SSE, and CI fixture AI mode |
+| `EMAIL_PROVIDER`, `EMAIL_FROM` | Email transport (`console` for dev) for verification & password reset |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | Sentry error tracking (optional) |
 
 ## Verification Commands
@@ -63,4 +64,10 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+
+# End-to-end (with AI_FAKE=true on worker)
+npx playwright test
+
+# Load test dry run (1,000 VUs)
+DRY_RUN=true k6 run tests/load/submissions-1k.js
 ```

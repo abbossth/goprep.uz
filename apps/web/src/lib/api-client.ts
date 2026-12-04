@@ -1,42 +1,52 @@
 'use client';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+export const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:4000';
 
-export const WS_BASE_URL =
-  process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:4000';
+const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
-const TOKEN_STORAGE_KEY = 'goprep_api_jwt';
-
-export function getAuthToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
 }
 
-export function setAuthToken(token: string | null): void {
-  if (typeof window === 'undefined') return;
-  if (token) {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  } else {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+export async function ensureCsrfToken(): Promise<string | null> {
+  const existing = readCookie('goprep_csrf');
+  if (existing) return existing;
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/csrf`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { csrfToken?: string };
+    return data.csrfToken ?? readCookie('goprep_csrf');
+  } catch {
+    return null;
   }
 }
 
-export async function apiFetch<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
-  const token = getAuthToken();
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+
+  if (MUTATING_METHODS.has(method)) {
+    const csrf = readCookie('goprep_csrf') ?? (await ensureCsrfToken());
+    if (csrf) {
+      headers.set('X-CSRF-Token', csrf);
+    }
   }
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers,
   });
 
@@ -45,7 +55,9 @@ export async function apiFetch<T>(
     const message =
       typeof errorBody?.message === 'string'
         ? errorBody.message
-        : JSON.stringify(errorBody?.message ?? 'Request failed');
+        : errorBody?.fieldErrors
+          ? JSON.stringify(errorBody.fieldErrors)
+          : JSON.stringify(errorBody ?? 'Request failed');
     throw new Error(message);
   }
 

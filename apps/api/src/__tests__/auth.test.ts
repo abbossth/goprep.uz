@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getJwtSecret, signApiJwt, verifyApiJwt } from '../common/auth.guard.js';
+import {
+  getJwtSecret,
+  parseCookieHeader,
+  signApiJwt,
+  verifyApiJwt,
+} from '../common/auth.guard.js';
 
 const ORIGINAL_SECRET = process.env.JWT_SECRET;
 
@@ -13,16 +18,24 @@ describe('API JWT Auth', () => {
     else process.env.JWT_SECRET = ORIGINAL_SECRET;
   });
 
-  it('signs and verifies user JWT payload', async () => {
+  it('signs and verifies user JWT payload with sessionId', async () => {
     const token = await signApiJwt({
       userId: 'user_123',
       email: 'student@goprep.uz',
       role: 'STUDENT',
+      sessionId: 'sess_abc',
     });
     const decoded = await verifyApiJwt(token);
     expect(decoded.userId).toBe('user_123');
     expect(decoded.email).toBe('student@goprep.uz');
     expect(decoded.role).toBe('STUDENT');
+    expect(decoded.sessionId).toBe('sess_abc');
+  });
+
+  it('parses Cookie headers safely', () => {
+    const parsed = parseCookieHeader('goprep_session=abc%3D123; goprep_csrf=xyz');
+    expect(parsed.goprep_session).toBe('abc=123');
+    expect(parsed.goprep_csrf).toBe('xyz');
   });
 
   it('refuses to run without a JWT secret (no insecure fallback)', () => {

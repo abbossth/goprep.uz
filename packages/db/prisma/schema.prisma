@@ -248,6 +248,7 @@ model Section {
   title       String
   passageText String?
   audioUrl    String?
+  imageUrl    String?
   metadata    Json?
   questions   Question[]
 
@@ -255,17 +256,18 @@ model Section {
 }
 
 model Question {
-  id            String       @id @default(cuid())
-  sectionId     String
-  section       Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  orderIndex    Int
-  type          QuestionType
-  prompt        String
-  options       Json?
-  correctAnswer Json?
-  explanation   String?
-  points        Int          @default(1)
-  answers       Answer[]
+  id               String       @id @default(cuid())
+  sectionId        String
+  section          Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  orderIndex       Int
+  type             QuestionType
+  prompt           String
+  options          Json?
+  correctAnswer    Json?
+  acceptedVariants Json?
+  explanation      String?
+  points           Int          @default(1)
+  answers          Answer[]
 
   @@index([sectionId, orderIndex])
 }
@@ -319,6 +321,8 @@ model Submission {
   type             SubmissionType
   /// Academic vs General Training for Writing; drives the examiner rubric when no testId is set.
   testType         TestType?
+  groupId          String?
+  partLabel        String?
   status           SubmissionStatus @default(QUEUED)
   promptText       String
   contentText      String?
@@ -334,6 +338,7 @@ model Submission {
   evaluation       Evaluation?
 
   @@index([userId, createdAt])
+  @@index([groupId])
   @@index([status])
 }
 
