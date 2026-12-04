@@ -490,13 +490,54 @@ export function UstozOwl({
   );
 }
 
-/** Compact brand lockup: owl mark + wordmark. */
+/**
+ * The brand mark: Ustoz's wide screen-face in brand blue, wearing a black Chust doppi, with
+ * white eyes and a smile. Solid shapes only, so it stays crisp from a favicon up.
+ */
+export function UstozMark({ size = 36, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 48 40"
+      width={size}
+      height={(size * 40) / 48}
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x="2" y="11" width="44" height="27" rx="11" fill="#3b5bdb" />
+      <rect x="2" y="11" width="44" height="27" rx="11" fill="url(#ustoz-mark-shine)" />
+      <defs>
+        <linearGradient id="ustoz-mark-shine" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M15 13 L17 3.5 Q24 1.5 31 3.5 L33 13 Z" fill="#0b0f19" />
+      <rect x="15" y="11.6" width="18" height="1.8" rx="0.9" fill="#f8fafc" />
+      <path
+        d="M20 9.5 q0.5 -2.6 2 -3.4 M26 9.5 q0.5 -2.6 2 -3.4"
+        stroke="#f8fafc"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <rect x="13" y="19" width="5" height="7" rx="2.5" fill="#ffffff" />
+      <rect x="30" y="19" width="5" height="7" rx="2.5" fill="#ffffff" />
+      <path
+        d="M20 30 Q24 33.5 28 30"
+        stroke="#ffffff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+/** Compact brand lockup: Ustoz mark + wordmark. */
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
-      <span className="grid h-9 w-9 place-items-center rounded-2xl bg-brand-50 ring-1 ring-brand-100 dark:bg-brand-500/15 dark:ring-brand-400/20">
-        <UstozOwl size={30} title="GoPrep.uz" />
-      </span>
+      <UstozMark size={40} className="shrink-0 drop-shadow-sm" />
       {compact ? null : (
         <span className="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
           GoPrep<span className="text-brand-600 dark:text-brand-400">.uz</span>

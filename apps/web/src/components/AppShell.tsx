@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { buttonClass, cn } from '@goprep/ui';
 import { effectiveStreak, levelForXp } from '@goprep/shared/progress';
-import { Logo, UstozOwl } from '@/components/brand/UstozOwl';
+import { Logo, UstozMark } from '@/components/brand/UstozOwl';
+import { UstozFace } from '@/components/brand/UstozFace';
 import { LocaleSwitch, ThemeToggle } from '@/components/preferences';
 import { apiFetch } from '@/lib/api-client';
 import { UserMenu } from '@/components/UserMenu';
@@ -42,7 +43,7 @@ interface NavItem {
 function OwlIcon({ className }: { className?: string }) {
   return (
     <span className={cn('inline-grid place-items-center', className)}>
-      <UstozOwl size={22} />
+      <UstozMark size={24} />
     </span>
   );
 }
@@ -231,7 +232,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
                   aria-label={t('nav.ustoz')}
                   className="mx-auto -mt-7 grid h-14 w-14 place-items-center rounded-full bg-brand-600 shadow-lg shadow-brand-900/30 ring-4 ring-white dark:ring-ink-900"
                 >
-                  <UstozOwl size={40} mood={active ? 'talking' : 'idle'} />
+                  <UstozFace size={40} mood={active ? 'talking' : 'idle'} className="h-10 w-10" />
                 </Link>
               );
             }
@@ -285,7 +286,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
             </div>
             {userRow}
             <Link href={`${base}/tutor`} className={buttonClass('accent', 'md', 'mt-auto')}>
-              <UstozOwl size={24} />
+              <UstozMark size={26} />
               {t('sidebar.promoTitle')}
             </Link>
           </div>

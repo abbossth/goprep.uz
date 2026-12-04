@@ -222,7 +222,9 @@
         "annoyed": "Asabiy",
         "angry": "Jahli chiqdi",
         "furious": "G‘azabda!",
-        "sleepy": "Mudrayapti"
+        "sleepy": "Mudrayapti",
+        "crying": "Yig‘layapti",
+        "smug": "Kinoya qilyapti"
       },
       "errors": {
         "mic": "Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering va qayta urinib ko‘ring.",
@@ -269,6 +271,18 @@
       "tip2": "Bir necha marta bossangiz jahli chiqadi, bosib tursangiz erkalanadi.",
       "tip3Title": "Suhbat saqlanadi",
       "tip3": "Har bir ovozli suhbat yozuvi chap tomondagi ro‘yxatda qoladi."
+    },
+    "face": {
+      "label": "Ustoz: bosing, bosib turing yoki qitiqlang",
+      "hover": "Gaplashamizmi?",
+      "poke1": "Ha? Nima gap?",
+      "poke2": "Hoy, qitiqlama-da!",
+      "poke3": "Bo‘ldi, jahlim chiqyapti!",
+      "poke5": "BO‘LDI DEDIM!",
+      "tickle": "Ha-ha-ha! Qo‘y, qitiqlama!",
+      "hold": "Mmm… yoqimli",
+      "wake": "A? Uxlamayotgandim!",
+      "sleep": "Zzz… zerikdim"
     }
   },
   "admin": {

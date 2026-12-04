@@ -5,11 +5,13 @@ import type { FaceQuirk } from '@/components/brand/UstozFace';
 
 type Step = { quirk: FaceQuirk | null; ms: number };
 
+// Chew, blow the bubble up in three breaths, pop, gum stuck on the face, suck it back, chew.
 const GUM: Step[] = [
-  { quirk: 'chew', ms: 1900 },
-  { quirk: 'bubble', ms: 1600 },
-  { quirk: 'pop', ms: 520 },
-  { quirk: 'chew', ms: 900 },
+  { quirk: 'chew', ms: 2600 },
+  { quirk: 'bubble', ms: 2700 },
+  { quirk: 'pop', ms: 450 },
+  { quirk: 'stuck', ms: 1500 },
+  { quirk: 'chew', ms: 1300 },
 ];
 const BURP: Step[] = [{ quirk: 'burp', ms: 950 }];
 

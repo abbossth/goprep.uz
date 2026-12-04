@@ -18,7 +18,7 @@ import {
 import { TUTOR_PERSONAS, type TutorPersona } from '@goprep/shared';
 import { Badge, buttonClass, cn } from '@goprep/ui';
 import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
-import { useFaceQuirks } from '@/components/ustoz/useFaceQuirks';
+import { InteractiveUstoz } from '@/components/ustoz/InteractiveUstoz';
 import { TutorLimitsCard, useTutorLimits } from '@/components/ustoz/TutorLimits';
 import { apiFetch } from '@/lib/api-client';
 import {
@@ -80,7 +80,6 @@ export default function TutorPage() {
       .then(({ user }) => setIsAdmin(user.role === 'ADMIN'))
       .catch(() => undefined);
   }, []);
-  const heroQuirk = useFaceQuirks(true, undefined, { firstMs: [4000, 7000] });
   const { limits, refresh: refreshLimits } = useTutorLimits();
   const voiceLeft = limits && !limits.unlimited ? limits.voice.remaining : null;
   const messagesLeft =
@@ -276,11 +275,10 @@ export default function TutorPage() {
             <div className="flex flex-col items-center">
               <div className="relative">
                 <div aria-hidden className="absolute inset-6 rounded-full bg-white/20 blur-3xl" />
-                <UstozFace
+                <InteractiveUstoz
                   mood={activePersona.mood}
-                  quirk={heroQuirk}
                   size={200}
-                  className="animate-float relative h-40 w-40 sm:h-48 sm:w-48"
+                  className="animate-float h-40 w-40 sm:h-48 sm:w-48"
                 />
               </div>
               <p className="mt-3 text-sm font-bold">{t(activePersona.label)}</p>

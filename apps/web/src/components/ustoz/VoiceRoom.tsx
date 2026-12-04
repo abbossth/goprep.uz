@@ -23,6 +23,7 @@ import {
   type PcmPlayer,
   type PrimedVoiceAudio,
 } from './live-audio';
+import { playQuirkSound, pokeSound, useQuirkSounds } from './quirk-sounds';
 
 interface VoiceSession {
   sessionId: string;
@@ -69,6 +70,7 @@ const SPEECH_CUES: Array<{ pattern: RegExp; mood: UstozMood }> = [
   { pattern: /\b(hmm+|xmm+|хмм+|o['‘’]ylab ko['‘’]r)/i, mood: 'thinking' },
   { pattern: /\b(bravo|zo['‘’]r|ajoyib|excellent|молодец|qoyil)/i, mood: 'proud' },
   { pattern: /\b(afsus|attang|eh+,)/i, mood: 'sad' },
+  { pattern: /(ho['‘’]ng|voy[- ]?dod|yig['‘’]la|\bsob\b|у-у-у)/i, mood: 'crying' },
 ];
 const REACTION_MS = 2400;
 /** A new expression must hold this long before the next one may replace it. */
@@ -592,6 +594,7 @@ export function VoiceRoom({
     const next: FaceMood =
       count >= 5 ? 'furious' : count >= 3 ? 'angry' : count === 2 ? 'annoyed' : 'surprised';
     flashMood(next, count >= 3 ? 2400 : 1100);
+    playQuirkSound(playerRef.current?.context, pokeSound(count));
     owlRef.current?.animate(
       [
         { transform: 'scale(1, 1)' },
@@ -736,8 +739,14 @@ export function VoiceRoom({
   }, [faceMood]);
 
   // Idle habits (gum, bubble, burp) only while Ustoz is calm and nobody is talking.
+  // Rude personas chew, pop and burp all through the call (even while the student talks);
+  // the others only now and then when everything is calm.
+  const rude = persona === 'hot_tempered' || persona === 'uncensored';
   const quirk = useFaceQuirks(
-    phase === 'live' && !speaking && !userTalking && touchMood === null && CALM_MOODS.has(faceMood),
+    phase === 'live' &&
+      !speaking &&
+      touchMood === null &&
+      (rude || (!userTalking && CALM_MOODS.has(faceMood))),
     () =>
       owlRef.current?.animate(
         [
@@ -747,7 +756,9 @@ export function VoiceRoom({
         ],
         { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)' },
       ),
+    rude ? { firstMs: [3000, 6000], everyMs: [7000, 14000] } : undefined,
   );
+  useQuirkSounds(quirk, () => playerRef.current?.context);
 
   const clock = motion.t;
   // Calm, breathing motion: a slow sway that grows a little with the voice.

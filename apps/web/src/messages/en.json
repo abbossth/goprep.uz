@@ -222,7 +222,9 @@
         "annoyed": "Annoyed",
         "angry": "Angry",
         "furious": "Furious!",
-        "sleepy": "Dozing"
+        "sleepy": "Dozing",
+        "crying": "Crying",
+        "smug": "Smug"
       },
       "errors": {
         "mic": "Microphone access was blocked. Allow it in your browser settings and try again.",
@@ -269,6 +271,18 @@
       "tip2": "Tap a few times and he gets angry; press and hold and he melts.",
       "tip3Title": "Calls are saved",
       "tip3": "Every voice call’s transcript stays in the list on the left."
+    },
+    "face": {
+      "label": "Ustoz: tap, press and hold, or tickle",
+      "hover": "Shall we talk?",
+      "poke1": "Huh? What is it?",
+      "poke2": "Hey, that tickles!",
+      "poke3": "Okay, now I’m angry!",
+      "poke5": "I SAID STOP!",
+      "tickle": "Ha-ha-ha! Stop it!",
+      "hold": "Mmm… nice",
+      "wake": "Huh? I wasn’t sleeping!",
+      "sleep": "Zzz… bored"
     }
   },
   "admin": {
