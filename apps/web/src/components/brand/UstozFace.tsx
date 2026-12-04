@@ -163,6 +163,72 @@ export function UstozFace({
       <ellipse cx="120" cy="222" rx="64" ry="6" fill="currentColor" opacity="0.18" />
 
       <g className={bodyAnimation} style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}>
+        {/* furious: flames flicker up behind the face */}
+        {mood === 'furious' ? (
+          <g aria-hidden="true">
+            <g transform="translate(44 92) scale(1.35)">
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '0ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#f97316"
+              />
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '120ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#facc15"
+                transform="scale(0.55)"
+              />
+            </g>
+            <g transform="translate(196 92) scale(1.35)">
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '180ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#f97316"
+              />
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '300ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#facc15"
+                transform="scale(0.55)"
+              />
+            </g>
+            <g transform="translate(68 70) scale(0.95)">
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '90ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#f97316"
+              />
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '210ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#facc15"
+                transform="scale(0.55)"
+              />
+            </g>
+            <g transform="translate(172 70) scale(0.95)">
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '260ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#f97316"
+              />
+              <path
+                className="animate-flame"
+                style={{ animationDelay: '380ms' }}
+                d="M0 0 C -15 -3 -16 -24 0 -44 C 16 -24 15 -3 0 0 Z"
+                fill="#facc15"
+                transform="scale(0.55)"
+              />
+            </g>
+          </g>
+        ) : null}
+
         {/* the screen face */}
         <rect
           x="26"
@@ -292,7 +358,7 @@ export function UstozFace({
         </g>
 
         {/* little symbols */}
-        {mood === 'angry' || mood === 'furious' ? (
+        {mood === 'angry' ? (
           <g
             stroke="#ef4444"
             strokeWidth="5"
@@ -305,6 +371,35 @@ export function UstozFace({
             <path d="M184 58 q-6 6 0 12" />
             <path d="M208 58 q6 6 0 12" />
           </g>
+        ) : null}
+        {mood === 'angry' || mood === 'furious' ? (
+          <g fill="#cbd5e1" opacity="0.9" aria-hidden="true">
+            {[
+              { x: 14, y: 128, d: 0 },
+              { x: 6, y: 112, d: 450 },
+              { x: 226, y: 128, d: 220 },
+              { x: 234, y: 112, d: 650 },
+            ].map((puff) => (
+              <circle
+                key={`${puff.x}-${puff.y}`}
+                cx={puff.x}
+                cy={puff.y}
+                r="7"
+                className="animate-steam"
+                style={{ animationDelay: `${puff.d}ms` }}
+              />
+            ))}
+          </g>
+        ) : null}
+        {mood === 'surprised' ? (
+          <path
+            d="M202 92 q-9 13 0 18 q9 -5 0 -18 z"
+            fill="#7dd3fc"
+            stroke="#38bdf8"
+            strokeWidth="2"
+            className="animate-tear"
+            aria-hidden="true"
+          />
         ) : null}
         {mood === 'sad' ? (
           <path

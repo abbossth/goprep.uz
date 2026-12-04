@@ -117,7 +117,11 @@ export class VoiceController {
       const [account, recentEvals] = await Promise.all([
         this.prisma.client.user.findUnique({
           where: { id: user.userId },
-          select: { name: true, profile: { select: { targetBand: true, examDate: true } } },
+          select: {
+            name: true,
+            createdAt: true,
+            profile: { select: { targetBand: true, examDate: true } },
+          },
         }),
         this.prisma.client.evaluation.findMany({
           where: { submission: { userId: user.userId } },
@@ -135,6 +139,9 @@ export class VoiceController {
         studentName: account?.name?.split(' ')[0] ?? null,
         targetBand: account?.profile?.targetBand ?? null,
         examDaysLeft: examDate ? daysBetweenKeys(studyDayKey(now), studyDayKey(examDate)) : null,
+        daysTogether: account?.createdAt
+          ? daysBetweenKeys(studyDayKey(account.createdAt), studyDayKey(now))
+          : null,
         recentMistakesSummary:
           recentEvals
             .map((ev) => `Band ${ev.overallBand}: ${JSON.stringify(ev.feedback).slice(0, 300)}`)

@@ -172,10 +172,14 @@ describe('AiService', () => {
 
   it('locks voice, prompt and mood tool into the Live token', async () => {
     const authCreate = vi.fn().mockResolvedValue({ name: 'auth_tokens/voice' });
-    const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key-7f3a9c' }), undefined, {
-      interactions: { create: vi.fn() },
-      authTokens: { create: authCreate },
-    });
+    const service = new AiService(
+      loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key-7f3a9c' }),
+      undefined,
+      {
+        interactions: { create: vi.fn() },
+        authTokens: { create: authCreate },
+      },
+    );
     const prompt = buildUstozLivePrompt({ locale: 'uz', persona: 'hot_tempered' });
     await service.createLiveEphemeralToken({
       systemInstruction: prompt,

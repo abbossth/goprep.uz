@@ -119,7 +119,7 @@ export function Navbar({ locale }: { locale: string }) {
                 {item.label}
               </Link>
             ))}
-            <LocaleSwitch locale={locale} className="mt-2 p-1 sm:hidden" />
+            <LocaleSwitch locale={locale} className="mt-2 sm:hidden" placement="up" />
             {signedIn ? (
               <Link href={`/${locale}/dashboard`} className={buttonClass('primary', 'md', 'mt-2')}>
                 {t('dashboard')}

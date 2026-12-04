@@ -41,7 +41,7 @@ export default function SettingsPage() {
             <p className="font-bold">{t('language')}</p>
             <p className="text-sm text-slate-500 dark:text-slate-400">{t('languageHint')}</p>
           </div>
-          <LocaleSwitch locale={locale} className="w-56" />
+          <LocaleSwitch locale={locale} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>

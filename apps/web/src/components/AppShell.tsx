@@ -180,8 +180,8 @@ export function AppShell({ locale, children }: { locale: string; children: React
         </Link>
         <div className="flex-1 overflow-y-auto">{navList}</div>
         {statsCard}
-        <div className="flex items-center justify-between gap-2 px-1">
-          <LocaleSwitch locale={locale} className="flex-1" />
+        <div className="flex items-center gap-1 px-1">
+          <LocaleSwitch locale={locale} placement="up" />
           <ThemeToggle />
         </div>
         {userRow}
@@ -280,7 +280,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
             {navList}
             {statsCard}
             <div className="flex items-center gap-2">
-              <LocaleSwitch locale={locale} className="flex-1 p-1" />
+              <LocaleSwitch locale={locale} placement="up" />
               <ThemeToggle />
             </div>
             {userRow}

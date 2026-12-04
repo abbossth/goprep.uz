@@ -281,3 +281,8 @@ svg .animate-steam {
   transform-box: fill-box;
   transform-origin: center;
 }
+
+svg .animate-flame {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}

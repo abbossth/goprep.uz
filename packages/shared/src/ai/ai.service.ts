@@ -456,6 +456,11 @@ export class AiService {
     const newSessionExpireTime = new Date(Date.now() + 60 * 1000).toISOString();
     const config: Record<string, unknown> = {
       responseModalities: ['AUDIO'],
+      // Higher than the default so the tutor's wording stays varied over a long call.
+      temperature: 1.0,
+      // Reply soon after the student stops, like a real conversation, but not so soon that a
+      // learner's thinking pause gets cut off.
+      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 700 } },
       systemInstruction: { parts: [{ text: opts.systemInstruction }] },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
