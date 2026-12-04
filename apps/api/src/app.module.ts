@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaService } from './common/prisma.service.js';
+import { AiProvider } from './common/ai.provider.js';
 import { RedisService } from './common/redis.service.js';
 import { StorageService } from './common/storage.service.js';
 import { QueueService } from './common/queue.service.js';
@@ -30,6 +31,7 @@ import { ActivityService } from './modules/progress/activity.service.js';
   ],
   providers: [
     PrismaService,
+    AiProvider,
     RedisService,
     StorageService,
     QueueService,

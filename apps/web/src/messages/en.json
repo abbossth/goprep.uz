@@ -266,11 +266,7 @@
       "subtitle": "Live Speaking practice, Writing scored in seconds, real-format mock tests and a personal plan that tells you exactly what to do each day — all in one place.",
       "ctaPrimary": "Start free",
       "ctaSecondary": "Meet Ustoz",
-      "trust": [
-        "Free plan",
-        "No card required",
-        "In Uzbek, Russian and English"
-      ],
+      "trust": ["Free plan", "No card required", "In Uzbek, Russian and English"],
       "card": {
         "examIn": "Exam in",
         "days": "{count} days",
@@ -278,11 +274,7 @@
         "target": "Target",
         "streak": "{count}-day streak",
         "today": "Today's plan",
-        "tasks": [
-          "Speaking Part 2 — 1 topic",
-          "Writing Task 2 — introduction",
-          "10 new words"
-        ],
+        "tasks": ["Speaking Part 2 — 1 topic", "Writing Task 2 — introduction", "10 new words"],
         "bubble": "Shall we do 15 minutes of Speaking today? Your fluency is really improving!",
         "writingChip": "Writing scored"
       }
@@ -554,6 +546,69 @@
         "failed": "Failed"
       },
       "error": "Could not load your data."
+    },
+    "userMenu": {
+      "label": "Account menu",
+      "profile": "Profile",
+      "settings": "Settings",
+      "admin": "Admin panel"
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "subtitle": "Your name and IELTS goals.",
+    "admin": "Administrator",
+    "level": "Level",
+    "streak": "Day streak",
+    "details": "Details",
+    "name": "Name",
+    "email": "Email",
+    "targetBand": "Target band",
+    "examDate": "Exam date",
+    "testType": "Exam type",
+    "englishLevel": "English level",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "error": "Could not save. Please try again."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Language, appearance and account.",
+    "language": "Interface language",
+    "languageHint": "The site and Ustoz speak this language.",
+    "theme": "Theme",
+    "themeHint": "Light, dark or follow the system.",
+    "profile": "Profile",
+    "profileHint": "Name, target band and exam date.",
+    "ai": {
+      "title": "Gemini API key",
+      "adminOnly": "Admin only",
+      "hint": "The whole platform (Ustoz, voice mode, Writing and Speaking checks) runs on this key. A new key takes effect without a deploy, within about 30 seconds.",
+      "source": "Source",
+      "sourceAdmin": "Set in Settings",
+      "sourceEnv": "Server environment (.env / Vercel)",
+      "sourceNone": "No key — AI is off",
+      "current": "Current key",
+      "updated": "Last changed",
+      "decryptFailed": "The saved key could not be decrypted (the server secret may have changed). The environment key is in use — save the key again.",
+      "newKey": "New key",
+      "show": "Show key",
+      "hide": "Hide key",
+      "save": "Check and save",
+      "checking": "Checking…",
+      "saveHint": "The key is checked with Google first, then stored encrypted. Once saved it cannot be viewed again; only its last 4 characters are shown.",
+      "saved": "Key checked and saved.",
+      "cleared": "Key removed.",
+      "invalid": "Google rejected this key. Please check it.",
+      "unreachable": "Could not reach Google. Try again shortly.",
+      "saveError": "Could not save. Please try again.",
+      "loadError": "Could not load settings.",
+      "clear": "Remove key",
+      "clearConfirm": "After removal the server environment key is used. Continue?",
+      "clearConfirmNoEnv": "There is no key in the server environment: removing this stops AI. Continue?",
+      "clearYes": "Yes, remove",
+      "cancel": "Cancel"
     }
   }
 }

@@ -471,3 +471,13 @@ model TeacherGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// Platform-wide settings an admin can change at runtime. Secret values are stored encrypted
+/// (AES-256-GCM, see packages/db/src/platform-settings.ts), never in plain text.
+model PlatformSetting {
+  key         String   @id
+  value       String
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

@@ -266,11 +266,7 @@
       "subtitle": "Speaking bo‘yicha jonli suhbat, Writing’ni soniyalarda baholash, haqiqiy formatdagi mock testlar va har kuni nima qilishni aytib beradigan shaxsiy reja — barchasi bitta joyda.",
       "ctaPrimary": "Bepul boshlash",
       "ctaSecondary": "Ustoz bilan tanishish",
-      "trust": [
-        "Bepul tarif",
-        "Karta talab qilinmaydi",
-        "O‘zbek, rus va ingliz tillarida"
-      ],
+      "trust": ["Bepul tarif", "Karta talab qilinmaydi", "O‘zbek, rus va ingliz tillarida"],
       "card": {
         "examIn": "Imtihongacha",
         "days": "{count} kun",
@@ -554,6 +550,69 @@
         "failed": "Xatolik"
       },
       "error": "Ma’lumotlarni yuklab bo‘lmadi."
+    },
+    "userMenu": {
+      "label": "Hisob menyusi",
+      "profile": "Profil",
+      "settings": "Sozlamalar",
+      "admin": "Admin panel"
+    }
+  },
+  "profile": {
+    "title": "Profil",
+    "subtitle": "Ismingiz va IELTS maqsadlaringiz.",
+    "admin": "Administrator",
+    "level": "Daraja",
+    "streak": "Kun seriyasi",
+    "details": "Ma’lumotlar",
+    "name": "Ism",
+    "email": "Email",
+    "targetBand": "Maqsad band",
+    "examDate": "Imtihon sanasi",
+    "testType": "Imtihon turi",
+    "englishLevel": "Ingliz tili darajasi",
+    "save": "Saqlash",
+    "saving": "Saqlanmoqda…",
+    "saved": "Saqlandi",
+    "error": "Saqlab bo‘lmadi. Qayta urinib ko‘ring."
+  },
+  "settings": {
+    "title": "Sozlamalar",
+    "subtitle": "Til, ko‘rinish va hisob sozlamalari.",
+    "language": "Interfeys tili",
+    "languageHint": "Sayt va Ustoz shu tilda gapiradi.",
+    "theme": "Mavzu",
+    "themeHint": "Yorug‘, qorong‘i yoki tizimga moslashgan.",
+    "profile": "Profil",
+    "profileHint": "Ism, maqsad band va imtihon sanasi.",
+    "ai": {
+      "title": "Gemini API kaliti",
+      "adminOnly": "Faqat admin",
+      "hint": "Butun platforma (Ustoz, ovozli rejim, Writing va Speaking tekshiruvi) shu kalit bilan ishlaydi. Yangi kalit deploy qilmasdan, taxminan 30 soniyada kuchga kiradi.",
+      "source": "Manba",
+      "sourceAdmin": "Sozlamalarda o‘rnatilgan",
+      "sourceEnv": "Server muhiti (.env / Vercel)",
+      "sourceNone": "Kalit yo‘q — AI ishlamaydi",
+      "current": "Joriy kalit",
+      "updated": "Oxirgi o‘zgarish",
+      "decryptFailed": "Saqlangan kalitni ochib bo‘lmadi (server siri o‘zgargan bo‘lishi mumkin). Hozir server muhitidagi kalit ishlatilyapti — yangi kalitni qayta saqlang.",
+      "newKey": "Yangi kalit",
+      "show": "Kalitni ko‘rsatish",
+      "hide": "Kalitni yashirish",
+      "save": "Tekshirish va saqlash",
+      "checking": "Tekshirilmoqda…",
+      "saveHint": "Kalit avval Google’da tekshiriladi, keyin shifrlab saqlanadi. Saqlangandan keyin uni qayta ko‘rib bo‘lmaydi, faqat oxirgi 4 belgisi ko‘rinadi.",
+      "saved": "Kalit tekshirildi va saqlandi.",
+      "cleared": "Kalit o‘chirildi.",
+      "invalid": "Google bu kalitni qabul qilmadi. Kalitni tekshiring.",
+      "unreachable": "Google’ga ulanib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.",
+      "saveError": "Saqlab bo‘lmadi. Qayta urinib ko‘ring.",
+      "loadError": "Sozlamalarni yuklab bo‘lmadi.",
+      "clear": "Kalitni o‘chirish",
+      "clearConfirm": "O‘chirilsa, server muhitidagi kalitga qaytiladi. Davom etasizmi?",
+      "clearConfirmNoEnv": "Server muhitida kalit yo‘q: o‘chirilsa AI to‘xtaydi. Davom etasizmi?",
+      "clearYes": "Ha, o‘chirish",
+      "cancel": "Bekor qilish"
     }
   }
 }

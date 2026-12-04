@@ -8,11 +8,14 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { getUtcWeekKey } from '@goprep/shared';
+import { GEMINI_API_KEY_SETTING, encryptSecret, lastFour } from '@goprep/db';
+import { getUtcWeekKey, verifyGeminiApiKey } from '@goprep/shared';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -23,8 +26,18 @@ import {
   type AuthUserPayload,
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
+import { AiProvider } from '../../common/ai.provider.js';
 import { QueueService } from '../../common/queue.service.js';
 import { StorageService } from '../../common/storage.service.js';
+
+const SetAiKeySchema = z.object({
+  apiKey: z
+    .string()
+    .trim()
+    .min(20)
+    .max(200)
+    .regex(/^[A-Za-z0-9._-]+$/),
+});
 
 const UpdatePlanSchema = z.object({
   writingChecksPerWeek: z.number().int().min(-1).max(1000).optional(),
@@ -102,7 +115,11 @@ const PresignAdminMediaSchema = z.object({
     'image/webp',
     'image/svg+xml',
   ]),
-  fileSizeBytes: z.number().int().min(100).max(50 * 1024 * 1024),
+  fileSizeBytes: z
+    .number()
+    .int()
+    .min(100)
+    .max(50 * 1024 * 1024),
 });
 
 @ApiTags('admin')
@@ -115,6 +132,7 @@ export class AdminController {
     private readonly prisma: PrismaService,
     private readonly queue: QueueService,
     private readonly storage: StorageService,
+    private readonly aiProvider: AiProvider,
   ) {}
 
   private async logAudit(
@@ -133,6 +151,69 @@ export class AdminController {
         metadata: (metadata ?? undefined) as object | undefined,
       },
     });
+  }
+
+  /** Which Gemini key the platform uses right now. Never returns the key itself. */
+  @Get('settings/ai')
+  async getAiSettings() {
+    const [resolved, row] = await Promise.all([
+      this.aiProvider.resolveKey(),
+      this.prisma.client.platformSetting.findUnique({ where: { key: GEMINI_API_KEY_SETTING } }),
+    ]);
+    const updatedBy = row?.updatedById
+      ? await this.prisma.client.user.findUnique({
+          where: { id: row.updatedById },
+          select: { name: true, email: true },
+        })
+      : null;
+    return {
+      source: resolved.source,
+      last4: resolved.apiKey ? lastFour(resolved.apiKey) : null,
+      error: resolved.error ?? null,
+      envConfigured: Boolean(process.env.GEMINI_API_KEY),
+      updatedAt: row?.updatedAt ?? null,
+      updatedBy,
+    };
+  }
+
+  /** Verifies the key with Google, then stores it encrypted; it takes effect without a redeploy. */
+  @Put('settings/ai')
+  async setAiKey(@CurrentUser() user: AuthUserPayload, @Body() body: unknown) {
+    const parsed = SetAiKeySchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ code: 'INVALID_KEY', message: 'Invalid API key format' });
+    }
+    const { apiKey } = parsed.data;
+    const check = await verifyGeminiApiKey(apiKey);
+    if (!check.ok) {
+      if (check.reason === 'invalid') {
+        throw new BadRequestException({ code: 'INVALID_KEY', message: 'Google rejected this key' });
+      }
+      throw new ServiceUnavailableException({
+        code: 'KEY_CHECK_FAILED',
+        message: 'Could not reach Google to check the key',
+      });
+    }
+    const value = encryptSecret(apiKey);
+    await this.prisma.client.platformSetting.upsert({
+      where: { key: GEMINI_API_KEY_SETTING },
+      update: { value, updatedById: user.userId },
+      create: { key: GEMINI_API_KEY_SETTING, value, updatedById: user.userId },
+    });
+    this.aiProvider.invalidate();
+    await this.logAudit(user.userId, 'AI_KEY_SET', 'PlatformSetting', GEMINI_API_KEY_SETTING, {
+      last4: lastFour(apiKey),
+    });
+    return this.getAiSettings();
+  }
+
+  /** Removes the in-app key; the platform falls back to GEMINI_API_KEY. */
+  @Delete('settings/ai')
+  async clearAiKey(@CurrentUser() user: AuthUserPayload) {
+    await this.prisma.client.platformSetting.deleteMany({ where: { key: GEMINI_API_KEY_SETTING } });
+    this.aiProvider.invalidate();
+    await this.logAudit(user.userId, 'AI_KEY_CLEARED', 'PlatformSetting', GEMINI_API_KEY_SETTING);
+    return this.getAiSettings();
   }
 
   @Get('overview')
@@ -272,9 +353,7 @@ export class AdminController {
   @Get('submissions')
   async listSubmissions(@Query('status') status?: string) {
     const items = await this.prisma.client.submission.findMany({
-      where: status
-        ? { status: status as 'QUEUED' | 'PROCESSING' | 'DONE' | 'FAILED' }
-        : undefined,
+      where: status ? { status: status as 'QUEUED' | 'PROCESSING' | 'DONE' | 'FAILED' } : undefined,
       orderBy: { createdAt: 'desc' },
       take: 50,
       include: {
@@ -422,7 +501,13 @@ export class AdminController {
     const row = await this.prisma.client.bandConversionTable.create({
       data: parsed.data,
     });
-    await this.logAudit(admin.userId, 'BAND_ROW_CREATE', 'BandConversionTable', row.id, parsed.data);
+    await this.logAudit(
+      admin.userId,
+      'BAND_ROW_CREATE',
+      'BandConversionTable',
+      row.id,
+      parsed.data,
+    );
     return { row };
   }
 

@@ -13,11 +13,9 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
-  AiService,
   buildUstozLivePrompt,
   daysBetweenKeys,
   isAiFakeEnabled,
-  loadAiConfigFromEnv,
   setMoodToolDeclaration,
   studyDayKey,
   TUTOR_PERSONAS,
@@ -33,6 +31,7 @@ import {
   type AuthUserPayload,
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
+import { AiProvider } from '../../common/ai.provider.js';
 import { RedisService } from '../../common/redis.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
 import { ActivityService } from '../progress/activity.service.js';
@@ -80,16 +79,13 @@ const MIN_SECONDS_FOR_XP = 30;
 @Controller('tutor/voice')
 export class VoiceController {
   private readonly logger = new Logger(VoiceController.name);
-  private readonly ai: AiService;
-
   constructor(
+    private readonly aiProvider: AiProvider,
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly quotas: QuotasService,
     private readonly activity: ActivityService,
-  ) {
-    this.ai = new AiService(loadAiConfigFromEnv());
-  }
+  ) {}
 
   private get maxSessionSeconds(): number {
     const value = Number(process.env.VOICE_SESSION_MAX_SECONDS);
@@ -105,7 +101,7 @@ export class VoiceController {
     const { persona, locale } = parsed.data;
 
     // Live audio is never faked; without a real key the room is simply unavailable.
-    if (isAiFakeEnabled() || !process.env.GEMINI_API_KEY) {
+    if (isAiFakeEnabled() || (await this.aiProvider.resolveKey()).source === 'none') {
       throw new ServiceUnavailableException({
         code: 'VOICE_UNAVAILABLE',
         message: 'Voice tutor is not available right now.',
@@ -144,7 +140,8 @@ export class VoiceController {
       });
 
       const maxSeconds = this.maxSessionSeconds;
-      const token = await this.ai.createLiveEphemeralToken({
+      const ai = await this.aiProvider.get();
+      const token = await ai.createLiveEphemeralToken({
         systemInstruction: prompt,
         voice: USTOZ_VOICES[persona],
         functionDeclarations: [setMoodToolDeclaration()],

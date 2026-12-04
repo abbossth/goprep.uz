@@ -1,7 +1,7 @@
 import './load-env.js';
 import { createServer } from 'node:http';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { createPrismaClient } from '@goprep/db';
+import { createPrismaClient, PlatformKeyResolver } from '@goprep/db';
 import {
   AiService,
   buildSpeakingExaminerSystemPrompt,
@@ -25,7 +25,17 @@ const logger = pino({
 });
 
 const prisma = createPrismaClient();
-const ai = new AiService(loadAiConfigFromEnv());
+const keyResolver = new PlatformKeyResolver(prisma);
+let aiForKey: { key: string; service: AiService } | null = null;
+
+/** AiService on the current platform key (admin-set in Settings, else GEMINI_API_KEY). */
+async function getAi(): Promise<AiService> {
+  const { apiKey } = await keyResolver.geminiKey();
+  if (aiForKey?.key !== apiKey) {
+    aiForKey = { key: apiKey, service: new AiService({ ...loadAiConfigFromEnv(), apiKey }) };
+  }
+  return aiForKey.service;
+}
 
 const s3 = new S3Client({
   region: process.env.S3_REGION || 'us-east-1',
@@ -84,7 +94,9 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
 
   try {
     if (submission.type === 'WRITING_T1' || submission.type === 'WRITING_T2') {
-      const result = await ai.generateStructured({
+      const result = await (
+        await getAi()
+      ).generateStructured({
         feature: submission.type,
         modelTier: 'scoring',
         systemInstruction: buildWritingExaminerSystemPrompt(feedbackLang),
@@ -162,7 +174,9 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
     }
 
     const audioBase64 = await fetchAudioBase64(submission.audioAsset.objectKey);
-    const result = await ai.generateStructured({
+    const result = await (
+      await getAi()
+    ).generateStructured({
       feature: 'SPEAKING',
       modelTier: 'scoring',
       requestId,
@@ -295,12 +309,13 @@ const worker = new Worker<SubmissionJobData>(
   process.env.SUBMISSION_QUEUE_NAME || 'ai-submissions',
   processSubmissionJob,
   {
-  connection: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
-  concurrency: Number(process.env.WORKER_CONCURRENCY || 5),
-  // Seconds to block waiting for jobs when the queue is empty. Higher = fewer idle Redis
-  // commands (matters on per-command-billed Redis such as Upstash); jobs still start instantly.
-  drainDelay: Number(process.env.WORKER_DRAIN_DELAY_SECONDS || 5),
-});
+    connection: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
+    concurrency: Number(process.env.WORKER_CONCURRENCY || 5),
+    // Seconds to block waiting for jobs when the queue is empty. Higher = fewer idle Redis
+    // commands (matters on per-command-billed Redis such as Upstash); jobs still start instantly.
+    drainDelay: Number(process.env.WORKER_DRAIN_DELAY_SECONDS || 5),
+  },
+);
 
 worker.on('failed', (job, err) => {
   logger.error({ jobId: job?.id, err: err.message }, 'BullMQ job failed');

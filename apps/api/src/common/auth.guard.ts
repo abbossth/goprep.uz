@@ -110,7 +110,10 @@ export async function verifyApiJwt(token: string): Promise<AuthUserPayload> {
 
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
-function verifyCsrfTokens(cookieToken: string | undefined, headerToken: string | undefined): boolean {
+function verifyCsrfTokens(
+  cookieToken: string | undefined,
+  headerToken: string | undefined,
+): boolean {
   if (!cookieToken || !headerToken) return false;
   const a = Buffer.from(cookieToken);
   const b = Buffer.from(headerToken);
@@ -153,11 +156,13 @@ export class JwtAuthGuard implements CanActivate {
     if (decoded.sessionId && this.prisma) {
       const session = await this.prisma.client.session.findUnique({
         where: { id: decoded.sessionId },
-        select: { expiresAt: true, userId: true },
+        select: { expiresAt: true, userId: true, user: { select: { role: true } } },
       });
       if (!session || session.userId !== decoded.userId || session.expiresAt <= new Date()) {
         throw new UnauthorizedException('Session has been revoked or expired');
       }
+      // The role in the token can be up to a week old; promotions and demotions apply at once.
+      decoded = { ...decoded, role: session.user.role };
     }
 
     req.user = decoded;

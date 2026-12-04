@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AiService, loadAiConfigFromEnv, roundToNearestHalfBand } from '@goprep/shared';
+import { roundToNearestHalfBand } from '@goprep/shared';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -20,6 +20,7 @@ import {
   type AuthUserPayload,
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
+import { AiProvider } from '../../common/ai.provider.js';
 import { StorageService } from '../../common/storage.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
 import { ActivityService } from '../progress/activity.service.js';
@@ -37,9 +38,7 @@ const TtsQuestionSchema = z.object({
 
 function normalizeAnswer(value: unknown): string {
   if (Array.isArray(value)) {
-    return value
-      .map((v) => String(v).trim().replace(/\s+/g, ' ').toLowerCase())
-      .join('|');
+    return value.map((v) => String(v).trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
   }
   return String(value ?? '')
     .trim()
@@ -70,15 +69,16 @@ function isAnswerMatch(
 @ApiTags('tests')
 @Controller('tests')
 export class TestsController {
-  private readonly ai: AiService;
-
   constructor(
+    private readonly aiProvider: AiProvider,
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly quotas: QuotasService,
     private readonly activity: ActivityService,
-  ) {
-    this.ai = new AiService(loadAiConfigFromEnv(), async (record) => {
+  ) {}
+
+  private ai() {
+    return this.aiProvider.get('tests', async (record) => {
       await this.prisma.client.aiUsage.create({ data: record });
     });
   }
@@ -272,7 +272,9 @@ export class TestsController {
 
     await this.quotas.assertTtsBudget(user.userId);
 
-    const tts = await this.ai.generateSpeech({
+    const tts = await (
+      await this.ai()
+    ).generateSpeech({
       text,
       voice,
       style,

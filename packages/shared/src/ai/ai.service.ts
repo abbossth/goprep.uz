@@ -666,3 +666,27 @@ function buildFakeStructuredPayload(feature: string): unknown {
     ],
   };
 }
+
+export type GeminiKeyCheck = { ok: true } | { ok: false; reason: 'invalid' | 'unreachable' };
+
+/**
+ * Checks a Gemini API key with one free metadata request (list one model). The key travels in
+ * a header, never in the URL, so it does not end up in proxy or access logs.
+ */
+export async function verifyGeminiApiKey(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GeminiKeyCheck> {
+  try {
+    const res = await fetchImpl(
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
+      { headers: { 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(10_000) },
+    );
+    if (res.ok) return { ok: true };
+    return res.status >= 500
+      ? { ok: false, reason: 'unreachable' }
+      : { ok: false, reason: 'invalid' };
+  } catch {
+    return { ok: false, reason: 'unreachable' };
+  }
+}

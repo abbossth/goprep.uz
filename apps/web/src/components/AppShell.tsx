@@ -10,7 +10,6 @@ import {
   Gamepad2,
   Home,
   Languages,
-  LogOut,
   Menu,
   Mic,
   PenLine,
@@ -22,6 +21,7 @@ import { effectiveStreak, levelForXp } from '@goprep/shared/progress';
 import { Logo, UstozOwl } from '@/components/brand/UstozOwl';
 import { LocaleSwitch, ThemeToggle } from '@/components/preferences';
 import { apiFetch } from '@/lib/api-client';
+import { UserMenu } from '@/components/UserMenu';
 
 interface ShellUser {
   name: string;
@@ -167,28 +167,7 @@ export function AppShell({ locale, children }: { locale: string; children: React
     </div>
   );
 
-  const userRow = (
-    <div className="flex items-center gap-3 rounded-2xl px-2 py-2">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-extrabold text-white">
-        {(user?.name ?? '?').trim().charAt(0).toUpperCase()}
-      </span>
-      <div className="min-w-0 flex-1 leading-tight">
-        <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-          {user?.name ?? '…'}
-        </p>
-        <p className="truncate text-xs text-slate-500 dark:text-slate-400">{user?.email ?? ''}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => void logout()}
-        aria-label={t('nav.logout')}
-        title={t('nav.logout')}
-        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
-      >
-        <LogOut className="h-[18px] w-[18px]" />
-      </button>
-    </div>
-  );
+  const userRow = <UserMenu user={user} base={base} onLogout={() => void logout()} />;
 
   const mobileTabs: NavItem[] = [items[0]!, items[2]!, items[1]!, items[3]!, items[4]!];
 

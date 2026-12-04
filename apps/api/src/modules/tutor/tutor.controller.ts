@@ -12,10 +12,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
-  AiService,
   buildTutorSystemPrompt,
   getTutorTtsStylePrompt,
-  loadAiConfigFromEnv,
   TUTOR_PERSONAS,
   TutorReplySchema,
   type TutorPersona,
@@ -29,6 +27,7 @@ import {
   type AuthUserPayload,
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
+import { AiProvider } from '../../common/ai.provider.js';
 import { StorageService } from '../../common/storage.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
 import { ActivityService } from '../progress/activity.service.js';
@@ -53,16 +52,13 @@ const SendTutorMessageSchema = z.object({
 @UseGuards(JwtAuthGuard, RateLimitGuard)
 @Controller('tutor')
 export class TutorController {
-  private readonly ai: AiService;
-
   constructor(
+    private readonly aiProvider: AiProvider,
     private readonly prisma: PrismaService,
     private readonly quotas: QuotasService,
     private readonly storage: StorageService,
     private readonly activity: ActivityService,
-  ) {
-    this.ai = new AiService(loadAiConfigFromEnv());
-  }
+  ) {}
 
   @Get('conversations')
   async listConversations(@CurrentUser() user: AuthUserPayload) {
@@ -196,7 +192,8 @@ export class TutorController {
       .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
       .join('\n');
 
-    const result = await this.ai
+    const ai = await this.aiProvider.get();
+    const result = await ai
       .generateStructured({
         feature: 'TUTOR_CHAT',
         modelTier: 'fast',
@@ -286,7 +283,8 @@ export class TutorController {
 
     await this.quotas.assertTtsBudget(user.userId);
 
-    const tts = await this.ai.generateSpeech({
+    const ai = await this.aiProvider.get();
+    const tts = await ai.generateSpeech({
       text: msg.content.slice(0, 1200),
       voice,
       style,

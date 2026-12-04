@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { PrismaClient } from './generated/prisma/client.js';
 
 export * from './generated/prisma/client.js';
+export * from './platform-settings.js';
 
 const globalForPrisma = globalThis as unknown as {
   prismaPool?: Pool;

@@ -26,6 +26,15 @@ const OnboardingSchema = z.object({
   locale: z.enum(['uz', 'ru', 'en']).default('uz'),
 });
 
+const UpdateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  targetBand: z.number().min(4).max(9).multipleOf(0.5).optional(),
+  examDate: z.string().datetime().nullable().optional(),
+  testType: z.enum(['ACADEMIC', 'GENERAL_TRAINING']).optional(),
+  level: z.string().min(2).max(30).optional(),
+  locale: z.enum(['uz', 'ru', 'en']).optional(),
+});
+
 @ApiTags('users')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -322,6 +331,38 @@ export class UsersController {
       activity,
       activeDaysLast14,
     };
+  }
+
+  /** Profile page edits: name and exam goals. Does not touch streak or onboarding state. */
+  @Patch('me')
+  async updateMe(@CurrentUser() authUser: AuthUserPayload, @Body() body: unknown) {
+    const parsed = UpdateProfileSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    const { name, examDate, ...rest } = parsed.data;
+    const profileData = {
+      ...rest,
+      ...(examDate !== undefined ? { examDate: examDate ? new Date(examDate) : null } : {}),
+    };
+    const user = await this.prisma.client.user.update({
+      where: { id: authUser.userId },
+      data: {
+        ...(name ? { name } : {}),
+        profile: {
+          upsert: { update: profileData, create: profileData },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+        profile: true,
+      },
+    });
+    return { user };
   }
 
   @Patch('me/onboarding')
