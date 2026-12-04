@@ -20,7 +20,12 @@ export type SubmissionJobPayload = WritingJobPayload | SpeakingJobPayload;
 @Injectable()
 export class QueueService implements OnModuleDestroy {
   public readonly submissionsQueue: Queue<SubmissionJobPayload>;
-  public readonly submissionEvents: QueueEvents;
+  /**
+   * Live job events for the WebSocket gateway. Null when REALTIME_EVENTS=false (e.g. on
+   * serverless platforms without WebSockets), which also avoids a permanently blocking
+   * Redis stream reader; clients then rely on polling.
+   */
+  public readonly submissionEvents: QueueEvents | null;
   private readonly connection: { url: string };
 
   constructor() {
@@ -37,9 +42,10 @@ export class QueueService implements OnModuleDestroy {
         removeOnFail: false, // Retain failed jobs for admin dead-letter inspection
       },
     });
-    this.submissionEvents = new QueueEvents(SUBMISSION_QUEUE_NAME, {
-      connection: this.connection,
-    });
+    this.submissionEvents =
+      process.env.REALTIME_EVENTS === 'false'
+        ? null
+        : new QueueEvents(SUBMISSION_QUEUE_NAME, { connection: this.connection });
   }
 
   async enqueueSubmission(payload: SubmissionJobPayload): Promise<string> {
@@ -71,7 +77,7 @@ export class QueueService implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.submissionEvents.close();
+    await this.submissionEvents?.close();
     await this.submissionsQueue.close();
   }
 }

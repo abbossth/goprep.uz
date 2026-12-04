@@ -19,6 +19,13 @@ async function bootstrap() {
     logger: ['error', 'warn', 'log'],
   });
 
+  // On Vercel the API shares the web origin and is mounted under a path (e.g. /api/v1);
+  // locally it runs at the root of its own port.
+  const prefix = (process.env.API_PREFIX ?? '').replace(/^\/+|\/+$/g, '');
+  if (prefix) {
+    app.setGlobalPrefix(prefix);
+  }
+
   const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:3000';
   app.enableCors({
     origin: allowedOrigin.split(',').map((o) => o.trim()),
@@ -35,9 +42,10 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
+  SwaggerModule.setup(prefix ? `${prefix}/docs` : 'docs', app, document);
 
-  const port = Number(process.env.API_PORT || 4000);
+  // PORT is injected by container platforms (Vercel, Cloud Run); API_PORT is for local dev.
+  const port = Number(process.env.PORT || process.env.API_PORT || 4000);
   await app.listen(port, '0.0.0.0');
   logger.info({ port }, 'GoPrep.uz API listening');
 }

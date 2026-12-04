@@ -218,7 +218,7 @@ export class TestsController {
     });
     if (cached) {
       return {
-        audioUrl: this.storage.getPublicUrl(cached.objectKey),
+        audioUrl: await this.storage.getPlaybackUrl(cached.objectKey),
         cached: true,
         model: cached.model,
       };
@@ -235,11 +235,12 @@ export class TestsController {
     });
 
     const objectKey = `tts/${cacheKey}.wav`;
-    const audioUrl = await this.storage.putObject({
+    await this.storage.putObject({
       objectKey,
       body: tts.audioBuffer,
       contentType: tts.mimeType,
     });
+    const audioUrl = await this.storage.getPlaybackUrl(objectKey);
 
     await this.prisma.client.ttsCache.create({
       data: {

@@ -282,6 +282,9 @@ async function refundQuota(userId: string, type: string, createdAt: Date): Promi
 const worker = new Worker<SubmissionJobData>('ai-submissions', processSubmissionJob, {
   connection: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
   concurrency: Number(process.env.WORKER_CONCURRENCY || 5),
+  // Seconds to block waiting for jobs when the queue is empty. Higher = fewer idle Redis
+  // commands (matters on per-command-billed Redis such as Upstash); jobs still start instantly.
+  drainDelay: Number(process.env.WORKER_DRAIN_DELAY_SECONDS || 5),
 });
 
 worker.on('failed', (job, err) => {

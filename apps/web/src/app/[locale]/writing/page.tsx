@@ -75,9 +75,11 @@ export default function WritingPage() {
   useEffect(() => {
     if (!submissionId) return;
     const token = getAuthToken();
-    const socket = token
-      ? io(`${WS_BASE_URL}/ws`, { auth: { token }, transports: ['websocket'] })
-      : null;
+    // WS_BASE_URL='disabled' on hosts without WebSockets (Vercel); polling below still works.
+    const socket =
+      token && WS_BASE_URL !== 'disabled'
+        ? io(`${WS_BASE_URL}/ws`, { auth: { token }, transports: ['websocket'] })
+        : null;
 
     socket?.on('submission:update', (evt: { submissionId: string; status: string }) => {
       if (evt.submissionId === submissionId) {

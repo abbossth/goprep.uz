@@ -197,7 +197,7 @@ export class TutorController {
 
     if (msg.ttsObjectKey) {
       return {
-        audioUrl: this.storage.getPublicUrl(msg.ttsObjectKey),
+        audioUrl: await this.storage.getPlaybackUrl(msg.ttsObjectKey),
         cached: true,
       };
     }
@@ -219,7 +219,7 @@ export class TutorController {
         data: { ttsObjectKey: existingCache.objectKey },
       });
       return {
-        audioUrl: this.storage.getPublicUrl(existingCache.objectKey),
+        audioUrl: await this.storage.getPlaybackUrl(existingCache.objectKey),
         cached: true,
       };
     }
@@ -234,11 +234,12 @@ export class TutorController {
     });
 
     const objectKey = `tts/${cacheKey}.wav`;
-    const audioUrl = await this.storage.putObject({
+    await this.storage.putObject({
       objectKey,
       body: tts.audioBuffer,
       contentType: tts.mimeType,
     });
+    const audioUrl = await this.storage.getPlaybackUrl(objectKey);
 
     await this.prisma.client.ttsCache.create({
       data: {

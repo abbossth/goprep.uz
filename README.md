@@ -47,7 +47,7 @@ All environment variables are documented in [`.env.example`](.env.example):
 | `NODE_ENV`, `LOG_LEVEL` | Runtime mode and Pino log level |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL` | PostgreSQL 16 connection |
 | `REDIS_URL` | Redis 7 connection for BullMQ, sessions, and rate limits/quotas |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, `S3_PUBLIC_BASE_URL` | S3-compatible storage (MinIO locally; R2 or GCS in production) |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE` | S3-compatible storage (MinIO locally; R2 or GCS in production) |
 | `GEMINI_API_KEY` | Google Gemini API key (server-side only) |
 | `GEMINI_MODEL_SCORING`, `GEMINI_MODEL_FAST`, `GEMINI_MODEL_TRANSCRIBE`, `GEMINI_MODEL_TTS`, `GEMINI_MODEL_TTS_FALLBACK`, `GEMINI_MODEL_LIVE`, `GEMINI_TIMEOUT_MS` | Configurable Gemini model IDs and timeout |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `JWT_SECRET`, `CSRF_SECRET` | Auth secrets & API JWT verification |

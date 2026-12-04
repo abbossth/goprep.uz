@@ -11,11 +11,9 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 export class StorageService {
   private readonly s3: S3Client;
   private readonly bucket: string;
-  private readonly publicBaseUrl: string;
 
   constructor() {
     this.bucket = process.env.S3_BUCKET || 'goprep-media';
-    this.publicBaseUrl = process.env.S3_PUBLIC_BASE_URL || `http://localhost:9000/${this.bucket}`;
 
     this.s3 = new S3Client({
       region: process.env.S3_REGION || 'us-east-1',
@@ -75,11 +73,7 @@ export class StorageService {
     return getSignedUrl(this.s3, command, { expiresIn: expiresInSeconds });
   }
 
-  async putObject(params: {
-    objectKey: string;
-    body: Buffer;
-    contentType: string;
-  }): Promise<string> {
+  async putObject(params: { objectKey: string; body: Buffer; contentType: string }): Promise<void> {
     await this.s3.send(
       new PutObjectCommand({
         Bucket: this.bucket,
@@ -88,10 +82,13 @@ export class StorageService {
         ContentType: params.contentType,
       }),
     );
-    return `${this.publicBaseUrl.replace(/\/$/, '')}/${params.objectKey}`;
   }
 
-  getPublicUrl(objectKey: string): string {
-    return `${this.publicBaseUrl.replace(/\/$/, '')}/${objectKey}`;
+  /**
+   * URL the browser can play a stored audio file from. Signed and short-lived, so the bucket
+   * never needs public access (works the same on MinIO, R2 and S3).
+   */
+  async getPlaybackUrl(objectKey: string): Promise<string> {
+    return this.createPresignedDownloadUrl(objectKey, 3600);
   }
 }

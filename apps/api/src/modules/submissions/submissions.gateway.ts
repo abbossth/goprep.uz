@@ -27,10 +27,12 @@ export class SubmissionsGateway implements OnGatewayConnection, OnModuleInit {
   onModuleInit(): void {
     // BullMQ only emits `failed` here once retries are exhausted, but the worker stores the
     // authoritative status, so always forward what the DB says rather than assuming FAILED.
-    this.queueService.submissionEvents.on('completed', ({ jobId }) => {
+    const events = this.queueService.submissionEvents;
+    if (!events) return; // Realtime disabled: clients poll /submissions/:id instead.
+    events.on('completed', ({ jobId }) => {
       void this.pushSubmissionUpdate(jobId);
     });
-    this.queueService.submissionEvents.on('failed', ({ jobId }) => {
+    events.on('failed', ({ jobId }) => {
       void this.pushSubmissionUpdate(jobId);
     });
   }
