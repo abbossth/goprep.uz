@@ -2,10 +2,15 @@ FROM node:22-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /app
 
-COPY pnpm-workspace.yaml package.json tsconfig.base.json ./
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.base.json ./
+# Every workspace manifest is copied so the lockfile matches the workspace exactly;
+# otherwise `pnpm install --frozen-lockfile` refuses to run.
+COPY apps/web/package.json ./apps/web/
+COPY apps/api/package.json ./apps/api/
+COPY apps/worker/package.json ./apps/worker/
+COPY packages/db/package.json ./packages/db/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/ui/package.json ./packages/ui/
-COPY apps/web/package.json ./apps/web/
 
 RUN pnpm install --frozen-lockfile --filter @goprep/web...
 

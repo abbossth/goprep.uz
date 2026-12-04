@@ -1,0 +1,15 @@
+# Keep host artifacts out of the build context: host node_modules would overwrite the
+# container's install, and .env must never be baked into an image.
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+packages/db/src/generated
+.env
+.env.*
+!.env.example
+.git
+playwright-report
+test-results

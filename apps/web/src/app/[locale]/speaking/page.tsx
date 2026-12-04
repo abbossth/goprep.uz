@@ -43,11 +43,15 @@ export default function SpeakingPage() {
   const [examinerAudioUrl, setExaminerAudioUrl] = useState<string | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [result, setResult] = useState<SpeakingSubmissionResponse['submission']['evaluation']>(null);
+  const [result, setResult] =
+    useState<SpeakingSubmissionResponse['submission']['evaluation']>(null);
   const [error, setError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  // Wall-clock start of the recording. The `recordSeconds` state cannot be used inside
+  // `recorder.onstop`: that closure is created when recording starts and would see a stale 0.
+  const recordStartedAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (!prepping) return;
@@ -91,7 +95,6 @@ export default function SpeakingPage() {
         body: JSON.stringify({
           text: SPEAKING_PARTS[part],
           voice: 'Kore',
-          style: 'Calm, neutral British IELTS examiner tone',
         }),
       });
       setExaminerAudioUrl(res.audioUrl);
@@ -107,17 +110,23 @@ export default function SpeakingPage() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
       const recorder = new MediaRecorder(stream, { mimeType });
+      const recordedPart = part;
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        const durationSeconds = Math.max(
+          1,
+          Math.round((Date.now() - recordStartedAtRef.current) / 1000),
+        );
         const blob = new Blob(chunksRef.current, { type: mimeType });
-        await uploadAndSubmit(blob, mimeType);
+        await uploadAndSubmit(blob, mimeType, durationSeconds, recordedPart);
       };
       mediaRecorderRef.current = recorder;
       setRecordSeconds(0);
+      recordStartedAtRef.current = Date.now();
       recorder.start();
       setRecording(true);
     } catch (err) {
@@ -130,37 +139,49 @@ export default function SpeakingPage() {
     setRecording(false);
   }
 
-  async function uploadAndSubmit(blob: Blob, mimeType: string) {
+  async function uploadAndSubmit(
+    blob: Blob,
+    mimeType: string,
+    durationSeconds: number,
+    recordedPart: typeof part,
+  ) {
     setStatus('UPLOADING');
     try {
+      if (blob.size < 100) {
+        throw new Error("Yozuv juda qisqa yoki bo'sh. Qayta yozib ko'ring.");
+      }
       const presigned = await apiFetch<{ uploadUrl: string; objectKey: string }>(
         '/submissions/speaking/presign',
         {
           method: 'POST',
           body: JSON.stringify({
             mimeType,
-            fileSizeBytes: Math.max(100, blob.size),
-            durationSeconds: Math.max(1, recordSeconds),
+            // Must equal the bytes actually sent: the upload URL is signed for this exact size.
+            fileSizeBytes: blob.size,
+            durationSeconds,
           }),
         },
       );
 
-      await fetch(presigned.uploadUrl, {
+      const upload = await fetch(presigned.uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': mimeType },
         body: blob,
       });
+      if (!upload.ok) {
+        throw new Error(`Audio yuklanmadi (HTTP ${upload.status}). Qayta urinib ko'ring.`);
+      }
 
       const sub = await apiFetch<{ submissionId: string; status: string }>(
         '/submissions/speaking',
         {
           method: 'POST',
           body: JSON.stringify({
-            part,
-            questionPrompt: SPEAKING_PARTS[part],
+            part: recordedPart,
+            questionPrompt: SPEAKING_PARTS[recordedPart],
             audioObjectKey: presigned.objectKey,
             audioMimeType: mimeType,
-            durationSeconds: Math.max(1, recordSeconds),
+            durationSeconds,
             feedbackLanguage: 'uz',
           }),
         },
@@ -252,7 +273,10 @@ export default function SpeakingPage() {
             </p>
             <div className="space-y-2 pt-2">
               {result.feedback.transcriptIssues.map((iss, i) => (
-                <div key={i} className="rounded-xl border border-slate-200 p-2.5 text-xs dark:border-slate-800">
+                <div
+                  key={i}
+                  className="rounded-xl border border-slate-200 p-2.5 text-xs dark:border-slate-800"
+                >
                   <Badge tone="amber">{iss.issueType}</Badge>{' '}
                   <span className="font-semibold">&ldquo;{iss.excerpt}&rdquo;</span> →{' '}
                   <span className="text-emerald-600">{iss.suggestion}</span>

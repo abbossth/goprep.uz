@@ -33,8 +33,20 @@ export const CurrentUser = createParamDecorator(
   },
 );
 
-function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET || 'dev_insecure_jwt_secret_change_in_production_32chars';
+const MIN_JWT_SECRET_LENGTH = 32;
+
+/**
+ * Returns the configured JWT secret, refusing to run with a missing, short or placeholder value.
+ * There is deliberately no fallback: a public default secret would let anyone mint ADMIN tokens.
+ */
+export function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret || secret.length < MIN_JWT_SECRET_LENGTH || secret.startsWith('replace_with')) {
+    throw new Error(
+      `JWT_SECRET must be set to a random value of at least ${MIN_JWT_SECRET_LENGTH} characters ` +
+        '(e.g. `openssl rand -hex 32`).',
+    );
+  }
   return new TextEncoder().encode(secret);
 }
 

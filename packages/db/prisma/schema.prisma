@@ -317,6 +317,8 @@ model Submission {
   testId           String?
   test             Test?            @relation(fields: [testId], references: [id])
   type             SubmissionType
+  /// Academic vs General Training for Writing; drives the examiner rubric when no testId is set.
+  testType         TestType?
   status           SubmissionStatus @default(QUEUED)
   promptText       String
   contentText      String?

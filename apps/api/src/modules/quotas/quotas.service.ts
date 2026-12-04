@@ -1,7 +1,15 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { Prisma } from '@goprep/db';
 import {
   DEFAULT_FREE_PLAN_LIMITS,
   evaluateQuota,
+  getQuotaLimitForFeature,
   getUtcWeekKey,
   type PlanQuotaLimits,
   type QuotaCheckResult,
@@ -10,6 +18,14 @@ import {
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
 
+const QUOTA_FIELD = {
+  WRITING_CHECK: 'writingChecksUsed',
+  SPEAKING_MOCK: 'speakingMocksUsed',
+  TUTOR_MESSAGE: 'tutorMessagesUsed',
+} as const satisfies Record<QuotaFeature, string>;
+
+const DEFAULT_TTS_DAILY_LIMIT = 30;
+
 @Injectable()
 export class QuotasService {
   constructor(
@@ -17,7 +33,9 @@ export class QuotasService {
     private readonly redis: RedisService,
   ) {}
 
-  async getActivePlanLimits(userId: string): Promise<{ planName: string; limits: PlanQuotaLimits }> {
+  async getActivePlanLimits(
+    userId: string,
+  ): Promise<{ planName: string; limits: PlanQuotaLimits }> {
     const sub = await this.prisma.client.subscription.findFirst({
       where: {
         userId,
@@ -79,9 +97,18 @@ export class QuotasService {
     };
   }
 
+  /**
+   * Atomically checks and consumes one unit of a weekly quota.
+   *
+   * The check and the increment happen in a single `UPDATE ... WHERE used < limit`, so concurrent
+   * requests cannot both pass the check and push usage over the limit (Postgres re-evaluates the
+   * WHERE clause after taking the row lock).
+   */
   async assertAndConsume(userId: string, feature: QuotaFeature): Promise<QuotaCheckResult> {
     const weekKey = getUtcWeekKey();
     const { limits } = await this.getActivePlanLimits(userId);
+    const limit = getQuotaLimitForFeature(limits, feature);
+    const field = QUOTA_FIELD[feature];
 
     const quotaRow = await this.prisma.client.quota.upsert({
       where: { userId_weekKey: { userId, weekKey } },
@@ -89,26 +116,22 @@ export class QuotasService {
       create: { userId, weekKey },
     });
 
-    const result = evaluateQuota(limits, quotaRow, feature);
-    if (!result.allowed) {
+    const underLimit: Prisma.QuotaWhereInput = limit < 0 ? {} : { [field]: { lt: limit } };
+    const { count } = await this.prisma.client.quota.updateMany({
+      where: { id: quotaRow.id, ...underLimit },
+      data: { [field]: { increment: 1 } },
+    });
+
+    if (count === 0) {
+      const current =
+        (await this.prisma.client.quota.findUnique({ where: { id: quotaRow.id } })) ?? quotaRow;
+      const result = evaluateQuota(limits, current, feature);
       throw new ForbiddenException({
         code: 'QUOTA_EXCEEDED',
         message: `Weekly limit reached for ${feature} (${result.used}/${result.limit}). Upgrade to Pro for higher limits.`,
         quota: result,
       });
     }
-
-    const field =
-      feature === 'WRITING_CHECK'
-        ? 'writingChecksUsed'
-        : feature === 'SPEAKING_MOCK'
-          ? 'speakingMocksUsed'
-          : 'tutorMessagesUsed';
-
-    await this.prisma.client.quota.update({
-      where: { id: quotaRow.id },
-      data: { [field]: { increment: 1 } },
-    });
 
     // Mirror counter in Redis with 8-day TTL for fast telemetry
     const redisKey = `quota:${userId}:${weekKey}:${feature}`;
@@ -119,10 +142,47 @@ export class QuotasService {
       // DB remains authoritative if Redis is briefly unavailable
     }
 
-    return {
-      ...result,
-      used: result.used + 1,
-      remaining: Number.isFinite(result.remaining) ? Math.max(0, result.remaining - 1) : result.remaining,
-    };
+    const updated =
+      (await this.prisma.client.quota.findUnique({ where: { id: quotaRow.id } })) ?? quotaRow;
+    return { ...evaluateQuota(limits, updated, feature), allowed: true };
+  }
+
+  /**
+   * Gives back one unit consumed by `assertAndConsume` when the work it paid for never happened
+   * (e.g. the submission could not be stored or queued). Never drops below zero.
+   */
+  async release(userId: string, feature: QuotaFeature, weekKey = getUtcWeekKey()): Promise<void> {
+    const field = QUOTA_FIELD[feature];
+    await this.prisma.client.quota.updateMany({
+      where: { userId, weekKey, [field]: { gt: 0 } },
+      data: { [field]: { decrement: 1 } },
+    });
+    try {
+      await this.redis.client.decr(`quota:${userId}:${weekKey}:${feature}`);
+    } catch {
+      // Telemetry only
+    }
+  }
+
+  /**
+   * Caps how many *new* (uncached) TTS clips one user can generate per UTC day, so the TTS
+   * endpoints cannot be used to spend the Gemini budget. Cached clips are free and not counted.
+   * Fails closed: if Redis is unavailable we refuse rather than allow unmetered spending.
+   */
+  async assertTtsBudget(userId: string): Promise<void> {
+    const limit = Number(process.env.TTS_DAILY_LIMIT || DEFAULT_TTS_DAILY_LIMIT);
+    const day = new Date().toISOString().slice(0, 10);
+    let allowed: boolean;
+    try {
+      allowed = await this.redis.checkRateLimit(`tts:daily:${userId}:${day}`, limit, 86_400);
+    } catch {
+      throw new ServiceUnavailableException('Audio generation is temporarily unavailable');
+    }
+    if (!allowed) {
+      throw new HttpException(
+        { code: 'TTS_DAILY_LIMIT', message: `Daily audio generation limit reached (${limit}).` },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 }

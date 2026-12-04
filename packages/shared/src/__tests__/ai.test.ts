@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  AiService,
-  loadAiConfigFromEnv,
-  type GenAiClientLike,
-} from '../ai/ai.service.js';
+import { AiService, loadAiConfigFromEnv, type GenAiClientLike } from '../ai/ai.service.js';
 import { WritingEvaluationSchema } from '../schemas/evaluation.js';
 
 const VALID_WRITING_PAYLOAD = {
@@ -85,7 +81,7 @@ describe('AiService', () => {
     });
 
     expect(res.data.overallBand).toBe(6.5);
-    expect(res.model).toBe('gemini-3.8-flash');
+    expect(res.model).toBe('gemini-3.5-flash');
     expect(createMock).toHaveBeenCalledTimes(2);
     expect(usageSpy).toHaveBeenCalledTimes(1);
   });
@@ -153,10 +149,76 @@ describe('AiService', () => {
       authTokens: { create: authCreate },
     };
 
-    const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'secret' }), undefined, mockClient);
+    const service = new AiService(
+      loadAiConfigFromEnv({ GEMINI_API_KEY: 'secret' }),
+      undefined,
+      mockClient,
+    );
     const token = await service.createLiveEphemeralToken('You are an IELTS examiner');
 
     expect(token.tokenName).toBe('auth_tokens/ephemeral_123');
     expect(token.model).toBe('gemini-3.8-live');
+  });
+
+  it('aborts a timed-out request and falls back without retrying the slow model', async () => {
+    const signals: AbortSignal[] = [];
+    const createMock = vi
+      .fn()
+      .mockImplementationOnce((_params: unknown, options?: { signal?: AbortSignal }) => {
+        if (options?.signal) signals.push(options.signal);
+        return new Promise(() => undefined); // never resolves: simulates a hung model
+      })
+      .mockResolvedValueOnce({
+        output_text: JSON.stringify(VALID_WRITING_PAYLOAD),
+        usage: { total_input_tokens: 100, total_output_tokens: 50, total_thought_tokens: 25 },
+      });
+
+    const service = new AiService(
+      { ...loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key' }), timeoutMs: 20, maxRetries: 2 },
+      undefined,
+      { interactions: { create: createMock }, authTokens: { create: vi.fn() } },
+    );
+
+    const res = await service.generateStructured({
+      feature: 'WRITING_CHECK',
+      systemInstruction: 'Grade strictly',
+      input: 'Essay text',
+      schema: WritingEvaluationSchema,
+    });
+
+    expect(res.model).toBe('gemini-3.5-flash-lite');
+    expect(createMock).toHaveBeenCalledTimes(2); // no same-model retries after a timeout
+    expect(signals[0]?.aborted).toBe(true); // the hung request was actually cancelled
+    expect(res.usage.outputTokens).toBe(75); // thinking tokens are billed as output
+  });
+
+  it('keeps the fallback model usable when the primary model circuit is open', async () => {
+    const createMock = vi.fn((params: Record<string, unknown>) =>
+      params.model === 'gemini-3.5-flash'
+        ? Promise.reject(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+        : Promise.resolve({ output_text: JSON.stringify(VALID_WRITING_PAYLOAD) }),
+    );
+
+    const service = new AiService(
+      { ...loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key' }), maxRetries: 0 },
+      undefined,
+      { interactions: { create: createMock }, authTokens: { create: vi.fn() } },
+    );
+
+    const call = () =>
+      service.generateStructured({
+        feature: 'WRITING_CHECK',
+        systemInstruction: 'Grade strictly',
+        input: 'Essay text',
+        schema: WritingEvaluationSchema,
+      });
+
+    for (let i = 0; i < 6; i += 1) {
+      expect((await call()).model).toBe('gemini-3.5-flash-lite');
+    }
+    expect(service.getCircuitState('gemini-3.5-flash')).toBe('OPEN');
+    expect(service.getCircuitState('gemini-3.5-flash-lite')).toBe('CLOSED');
+    // Once open, the primary is skipped entirely: 5 failing primary calls + 6 fallback calls.
+    expect(createMock).toHaveBeenCalledTimes(11);
   });
 });

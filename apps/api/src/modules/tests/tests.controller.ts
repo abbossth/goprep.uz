@@ -13,23 +13,34 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AiService, loadAiConfigFromEnv, roundToNearestHalfBand } from '@goprep/shared';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { CurrentUser, JwtAuthGuard, type AuthUserPayload } from '../../common/auth.guard.js';
+import {
+  CurrentUser,
+  JwtAuthGuard,
+  RateLimitGuard,
+  type AuthUserPayload,
+} from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { StorageService } from '../../common/storage.service.js';
+import { QuotasService } from '../quotas/quotas.service.js';
 
 const SubmitTestAnswersSchema = z.object({
   answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
 });
 
+/** Server-controlled examiner delivery; clients cannot inject their own style prompt. */
+const EXAMINER_TTS_STYLE = 'Calm, clear, neutral British IELTS examiner voice';
+
 const TtsQuestionSchema = z.object({
-  text: z.string().min(2).max(1500),
-  voice: z.string().default('Kore'),
-  style: z.string().default('Calm, clear British IELTS examiner voice'),
+  // An IELTS speaking question (Part 2 cue cards included) fits comfortably in 600 characters.
+  text: z.string().trim().min(2).max(600),
+  voice: z.enum(['Kore', 'Charon', 'Puck']).default('Kore'),
 });
 
 function normalizeAnswer(value: unknown): string {
   if (Array.isArray(value)) return value.map((v) => String(v).trim().toLowerCase()).join('|');
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '')
+    .trim()
+    .toLowerCase();
 }
 
 @ApiTags('tests')
@@ -40,6 +51,7 @@ export class TestsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly quotas: QuotasService,
   ) {
     this.ai = new AiService(loadAiConfigFromEnv(), async (record) => {
       await this.prisma.client.aiUsage.create({ data: record });
@@ -47,10 +59,7 @@ export class TestsController {
   }
 
   @Get()
-  async listTests(
-    @Query('skill') skill?: string,
-    @Query('testType') testType?: string,
-  ) {
+  async listTests(@Query('skill') skill?: string, @Query('testType') testType?: string) {
     const tests = await this.prisma.client.test.findMany({
       where: {
         isPublished: true,
@@ -103,7 +112,7 @@ export class TestsController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
   @Post(':slug/submit')
   async submitPracticeTest(
     @CurrentUser() user: AuthUserPayload,
@@ -151,8 +160,7 @@ export class TestsController {
     });
 
     // Scale sample test score to 40-question IELTS band conversion table
-    const scaledOutOf40 =
-      totalPoints > 0 ? Math.round((rawScore / totalPoints) * 40) : 0;
+    const scaledOutOf40 = totalPoints > 0 ? Math.round((rawScore / totalPoints) * 40) : 0;
 
     const lookupTable = await this.prisma.client.bandConversionTable.findFirst({
       where: {
@@ -163,8 +171,7 @@ export class TestsController {
       },
     });
 
-    const bandScore =
-      lookupTable?.band ?? roundToNearestHalfBand((scaledOutOf40 / 40) * 9);
+    const bandScore = lookupTable?.band ?? roundToNearestHalfBand((scaledOutOf40 / 40) * 9);
 
     const attempt = await this.prisma.client.attempt.create({
       data: {
@@ -194,18 +201,17 @@ export class TestsController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
   @Post('tts')
-  async getOrCreateExaminerTts(@Body() body: unknown) {
+  async getOrCreateExaminerTts(@CurrentUser() user: AuthUserPayload, @Body() body: unknown) {
     const parsed = TtsQuestionSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
 
-    const { text, voice, style } = parsed.data;
-    const cacheKey = createHash('sha256')
-      .update(`${text}::${voice}::${style}`)
-      .digest('hex');
+    const { text, voice } = parsed.data;
+    const style = EXAMINER_TTS_STYLE;
+    const cacheKey = createHash('sha256').update(`${text}::${voice}::${style}`).digest('hex');
 
     const cached = await this.prisma.client.ttsCache.findUnique({
       where: { cacheKey },
@@ -217,6 +223,9 @@ export class TestsController {
         model: cached.model,
       };
     }
+
+    // Only uncached generations cost money, so only they count against the daily budget.
+    await this.quotas.assertTtsBudget(user.userId);
 
     const tts = await this.ai.generateSpeech({
       text,

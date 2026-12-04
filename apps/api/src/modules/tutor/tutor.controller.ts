@@ -138,16 +138,20 @@ export class TutorController {
       .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
       .join('\n');
 
-    const result = await this.ai.generateStructured({
-      feature: 'TUTOR_CHAT',
-      modelTier: 'fast',
-      systemInstruction: systemPrompt,
-      input: historyText
-        ? `${historyText}\nUSER: ${parsed.data.message}`
-        : parsed.data.message,
-      schema: TutorReplySchema,
-      userId: user.userId,
-    });
+    const result = await this.ai
+      .generateStructured({
+        feature: 'TUTOR_CHAT',
+        modelTier: 'fast',
+        systemInstruction: systemPrompt,
+        input: historyText ? `${historyText}\nUSER: ${parsed.data.message}` : parsed.data.message,
+        schema: TutorReplySchema,
+        userId: user.userId,
+      })
+      .catch(async (err: unknown) => {
+        // No reply was produced, so the message should not count against the weekly limit.
+        await this.quotas.release(user.userId, 'TUTOR_MESSAGE').catch(() => undefined);
+        throw err;
+      });
 
     await this.prisma.client.aiUsage.create({
       data: {
@@ -219,6 +223,8 @@ export class TutorController {
         cached: true,
       };
     }
+
+    await this.quotas.assertTtsBudget(user.userId);
 
     const tts = await this.ai.generateSpeech({
       text: msg.content.slice(0, 1200),

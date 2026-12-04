@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../load-env.js';
 import { createPrismaClient, QuestionType, SkillType, TestType } from '../src/index.js';
 
 const prisma = createPrismaClient();

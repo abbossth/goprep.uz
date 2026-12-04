@@ -1,9 +1,5 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import {
-  OnGatewayConnection,
-  WebSocketGateway,
-  WebSocketServer,
-} from '@nestjs/websockets';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { verifyApiJwt } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -21,40 +17,42 @@ export class SubmissionsGateway implements OnGatewayConnection, OnModuleInit {
   @WebSocketServer()
   server!: Server;
 
+  private readonly logger = new Logger(SubmissionsGateway.name);
+
   constructor(
     private readonly queueService: QueueService,
     private readonly prisma: PrismaService,
   ) {}
 
   onModuleInit(): void {
-    this.queueService.submissionEvents.on('completed', async ({ jobId }) => {
+    // BullMQ only emits `failed` here once retries are exhausted, but the worker stores the
+    // authoritative status, so always forward what the DB says rather than assuming FAILED.
+    this.queueService.submissionEvents.on('completed', ({ jobId }) => {
+      void this.pushSubmissionUpdate(jobId);
+    });
+    this.queueService.submissionEvents.on('failed', ({ jobId }) => {
+      void this.pushSubmissionUpdate(jobId);
+    });
+  }
+
+  private async pushSubmissionUpdate(jobId: string): Promise<void> {
+    try {
       const submissionId = jobId.replace(/^sub_/, '');
       const submission = await this.prisma.client.submission.findUnique({
         where: { id: submissionId },
         include: { evaluation: true },
       });
-      if (submission) {
-        this.server.to(`user:${submission.userId}`).emit('submission:update', {
-          submissionId: submission.id,
-          status: submission.status,
-          evaluation: submission.evaluation,
-        });
-      }
-    });
-
-    this.queueService.submissionEvents.on('failed', async ({ jobId, failedReason }) => {
-      const submissionId = jobId.replace(/^sub_/, '');
-      const submission = await this.prisma.client.submission.findUnique({
-        where: { id: submissionId },
+      if (!submission) return;
+      this.server.to(`user:${submission.userId}`).emit('submission:update', {
+        submissionId: submission.id,
+        status: submission.status,
+        evaluation: submission.evaluation,
+        errorMessage: submission.errorMessage,
       });
-      if (submission) {
-        this.server.to(`user:${submission.userId}`).emit('submission:update', {
-          submissionId: submission.id,
-          status: 'FAILED',
-          errorMessage: failedReason,
-        });
-      }
-    });
+    } catch (err) {
+      // An unhandled rejection in an event listener would crash the API process.
+      this.logger.error(`Failed to push submission update for ${jobId}: ${String(err)}`);
+    }
   }
 
   async handleConnection(client: Socket): Promise<void> {

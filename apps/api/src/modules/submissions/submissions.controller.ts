@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   AI_SCORE_DISCLAIMER,
+  MAX_AUDIO_UPLOAD_BYTES,
   CreateSpeakingSubmissionSchema,
   CreateWritingSubmissionSchema,
   PresignAudioUploadSchema,
@@ -51,42 +52,43 @@ export class SubmissionsController {
 
     await this.quotas.assertAndConsume(user.userId, 'WRITING_CHECK');
 
-    const wordCount = parsed.data.essayText
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean).length;
+    const wordCount = parsed.data.essayText.trim().split(/\s+/).filter(Boolean).length;
 
-    const submission = await this.prisma.client.submission.create({
-      data: {
+    return this.refundQuotaOnFailure(user.userId, 'WRITING_CHECK', async () => {
+      const submission = await this.prisma.client.submission.create({
+        data: {
+          userId: user.userId,
+          testId: parsed.data.testId,
+          type: parsed.data.taskType,
+          testType: parsed.data.testType,
+          status: 'QUEUED',
+          promptText: parsed.data.promptText,
+          contentText: parsed.data.essayText,
+          wordCount,
+          durationSeconds: parsed.data.durationSeconds,
+          feedbackLanguage: parsed.data.feedbackLanguage,
+        },
+      });
+
+      const jobId = await this.queue.enqueueSubmission({
+        kind: 'WRITING',
+        submissionId: submission.id,
         userId: user.userId,
-        testId: parsed.data.testId,
-        type: parsed.data.taskType,
-        status: 'QUEUED',
-        promptText: parsed.data.promptText,
-        contentText: parsed.data.essayText,
-        wordCount,
-        durationSeconds: parsed.data.durationSeconds,
-        feedbackLanguage: parsed.data.feedbackLanguage,
-      },
-    });
+      });
 
-    const jobId = await this.queue.enqueueSubmission({
-      kind: 'WRITING',
-      submissionId: submission.id,
-      userId: user.userId,
-    });
+      // Bookkeeping only (the job id is deterministic: `sub_<id>`). The job is already queued,
+      // so a failure here must not trigger a quota refund for work that will still run.
+      await this.prisma.client.submission
+        .update({ where: { id: submission.id }, data: { jobId } })
+        .catch(() => undefined);
 
-    await this.prisma.client.submission.update({
-      where: { id: submission.id },
-      data: { jobId },
+      return {
+        submissionId: submission.id,
+        status: submission.status,
+        jobId,
+        disclaimer: AI_SCORE_DISCLAIMER,
+      };
     });
-
-    return {
-      submissionId: submission.id,
-      status: submission.status,
-      jobId,
-      disclaimer: AI_SCORE_DISCLAIMER,
-    };
   }
 
   @Post('speaking/presign')
@@ -108,6 +110,7 @@ export class SubmissionsController {
     const presigned = await this.storage.createPresignedUploadUrl({
       objectKey,
       mimeType: parsed.data.mimeType,
+      contentLength: parsed.data.fileSizeBytes,
       expiresInSeconds: 600,
     });
 
@@ -125,48 +128,74 @@ export class SubmissionsController {
       throw new BadRequestException('Invalid audio object key ownership');
     }
 
+    // Verify the upload actually landed (and is within limits) before charging the user's quota.
+    const uploaded = await this.storage.headObject(parsed.data.audioObjectKey);
+    if (!uploaded || uploaded.contentLength === 0) {
+      throw new BadRequestException('Audio upload not found. Please upload the recording again.');
+    }
+    if (uploaded.contentLength > MAX_AUDIO_UPLOAD_BYTES) {
+      throw new BadRequestException('Audio recording is too large');
+    }
+
     await this.quotas.assertAndConsume(user.userId, 'SPEAKING_MOCK');
 
-    const audioAsset = await this.prisma.client.audioAsset.create({
-      data: {
+    return this.refundQuotaOnFailure(user.userId, 'SPEAKING_MOCK', async () => {
+      const audioAsset = await this.prisma.client.audioAsset.create({
+        data: {
+          userId: user.userId,
+          objectKey: parsed.data.audioObjectKey,
+          mimeType: parsed.data.audioMimeType,
+          fileSizeBytes: uploaded.contentLength,
+          durationSeconds: parsed.data.durationSeconds,
+        },
+      });
+
+      const submission = await this.prisma.client.submission.create({
+        data: {
+          userId: user.userId,
+          testId: parsed.data.testId,
+          type: 'SPEAKING',
+          status: 'QUEUED',
+          promptText: parsed.data.questionPrompt,
+          durationSeconds: parsed.data.durationSeconds,
+          feedbackLanguage: parsed.data.feedbackLanguage,
+          audioAssetId: audioAsset.id,
+        },
+      });
+
+      const jobId = await this.queue.enqueueSubmission({
+        kind: 'SPEAKING',
+        submissionId: submission.id,
         userId: user.userId,
-        objectKey: parsed.data.audioObjectKey,
-        mimeType: parsed.data.audioMimeType,
-        fileSizeBytes: 0,
-        durationSeconds: parsed.data.durationSeconds,
-      },
-    });
+      });
 
-    const submission = await this.prisma.client.submission.create({
-      data: {
-        userId: user.userId,
-        testId: parsed.data.testId,
-        type: 'SPEAKING',
-        status: 'QUEUED',
-        promptText: parsed.data.questionPrompt,
-        durationSeconds: parsed.data.durationSeconds,
-        feedbackLanguage: parsed.data.feedbackLanguage,
-        audioAssetId: audioAsset.id,
-      },
-    });
+      // Bookkeeping only (the job id is deterministic: `sub_<id>`). The job is already queued,
+      // so a failure here must not trigger a quota refund for work that will still run.
+      await this.prisma.client.submission
+        .update({ where: { id: submission.id }, data: { jobId } })
+        .catch(() => undefined);
 
-    const jobId = await this.queue.enqueueSubmission({
-      kind: 'SPEAKING',
-      submissionId: submission.id,
-      userId: user.userId,
+      return {
+        submissionId: submission.id,
+        status: submission.status,
+        jobId,
+        disclaimer: AI_SCORE_DISCLAIMER,
+      };
     });
+  }
 
-    await this.prisma.client.submission.update({
-      where: { id: submission.id },
-      data: { jobId },
-    });
-
-    return {
-      submissionId: submission.id,
-      status: submission.status,
-      jobId,
-      disclaimer: AI_SCORE_DISCLAIMER,
-    };
+  /** Runs the post-charge work; if it throws, the consumed quota unit is given back. */
+  private async refundQuotaOnFailure<R>(
+    userId: string,
+    feature: 'WRITING_CHECK' | 'SPEAKING_MOCK',
+    work: () => Promise<R>,
+  ): Promise<R> {
+    try {
+      return await work();
+    } catch (err) {
+      await this.quotas.release(userId, feature).catch(() => undefined);
+      throw err;
+    }
   }
 
   @Get()

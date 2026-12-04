@@ -1,9 +1,10 @@
 import 'reflect-metadata';
-import 'dotenv/config';
+import './load-env.js';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import pino from 'pino';
 import { AppModule } from './app.module.js';
+import { getJwtSecret } from './common/auth.guard.js';
 
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
@@ -11,6 +12,9 @@ const logger = pino({
 });
 
 async function bootstrap() {
+  // Fail fast on a missing/weak JWT secret instead of discovering it on the first request.
+  getJwtSecret();
+
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log'],
   });

@@ -93,9 +93,12 @@ export const CreateWritingSubmissionSchema = z.object({
 });
 export type CreateWritingSubmissionInput = z.infer<typeof CreateWritingSubmissionSchema>;
 
+/** Hard cap for a speaking recording: enforced by the signed upload URL, the API and the worker. */
+export const MAX_AUDIO_UPLOAD_BYTES = 25 * 1024 * 1024;
+
 export const PresignAudioUploadSchema = z.object({
   mimeType: z.enum(['audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/mp3', 'audio/mp4']),
-  fileSizeBytes: z.number().int().min(100).max(25 * 1024 * 1024),
+  fileSizeBytes: z.number().int().min(100).max(MAX_AUDIO_UPLOAD_BYTES),
   durationSeconds: z.number().int().min(1).max(900),
 });
 

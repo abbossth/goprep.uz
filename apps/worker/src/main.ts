@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './load-env.js';
 import { createServer } from 'node:http';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { createPrismaClient } from '@goprep/db';
@@ -8,13 +8,16 @@ import {
   buildWritingEvaluationInput,
   buildWritingExaminerSystemPrompt,
   calculateCriteriaBand,
+  getUtcWeekKey,
   loadAiConfigFromEnv,
+  MAX_AUDIO_UPLOAD_BYTES,
   SpeakingEvaluationSchema,
   WritingEvaluationSchema,
   type AppLocale,
 } from '@goprep/shared';
-import { Worker, type Job } from 'bullmq';
+import { UnrecoverableError, Worker, type Job } from 'bullmq';
 import pino from 'pino';
+import { failureState } from './retry.js';
 
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
@@ -47,6 +50,15 @@ async function fetchAudioBase64(objectKey: string): Promise<string> {
   if (!res.Body) {
     throw new Error(`Empty S3 body for ${objectKey}`);
   }
+  // Never buffer an oversized object into memory (base64 roughly doubles it again).
+  if (res.ContentLength === undefined || res.ContentLength > MAX_AUDIO_UPLOAD_BYTES) {
+    res.Body.transformToWebStream()
+      .cancel()
+      .catch(() => undefined);
+    throw new UnrecoverableError(
+      `Audio object ${objectKey} is missing a size or exceeds ${MAX_AUDIO_UPLOAD_BYTES} bytes`,
+    );
+  }
   const bytes = await res.Body.transformToByteArray();
   return Buffer.from(bytes).toString('base64');
 }
@@ -59,7 +71,7 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
   });
 
   if (!submission) {
-    throw new Error(`Submission ${submissionId} not found`);
+    throw new UnrecoverableError(`Submission ${submissionId} not found`);
   }
 
   await prisma.submission.update({
@@ -77,7 +89,7 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
         systemInstruction: buildWritingExaminerSystemPrompt(feedbackLang),
         input: buildWritingEvaluationInput({
           taskType: submission.type,
-          testType: submission.test?.testType ?? 'ACADEMIC',
+          testType: submission.testType ?? submission.test?.testType ?? 'ACADEMIC',
           promptText: submission.promptText,
           essayText: submission.contentText ?? '',
           wordCount: submission.wordCount ?? 0,
@@ -136,13 +148,16 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
         }),
       ]);
 
-      logger.info({ submissionId, band: computedOverall, model: result.model }, 'Writing evaluated');
+      logger.info(
+        { submissionId, band: computedOverall, model: result.model },
+        'Writing evaluated',
+      );
       return;
     }
 
     // SPEAKING evaluation: send audio directly from object storage to Gemini
     if (!submission.audioAsset) {
-      throw new Error(`Speaking submission ${submissionId} missing audioAsset`);
+      throw new UnrecoverableError(`Speaking submission ${submissionId} missing audioAsset`);
     }
 
     const audioBase64 = await fetchAudioBase64(submission.audioAsset.objectKey);
@@ -228,23 +243,46 @@ async function processSubmissionJob(job: Job<SubmissionJobData>): Promise<void> 
     logger.info({ submissionId, band: computedOverall, model: result.model }, 'Speaking evaluated');
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown worker error';
+    const state = failureState({
+      attemptsMade: job.attemptsMade,
+      maxAttempts: job.opts.attempts,
+      unrecoverable: err instanceof UnrecoverableError,
+      message,
+    });
+    // Intermediate failures stay QUEUED so the UI keeps waiting for BullMQ's retry
+    // instead of showing an error for a job that may still succeed.
     await prisma.submission.update({
       where: { id: submissionId },
-      data: { status: 'FAILED', errorMessage: message },
+      data: { status: state.status, errorMessage: state.errorMessage },
     });
-    logger.error({ submissionId, err: message }, 'Submission evaluation failed');
+    if (state.final) {
+      await refundQuota(submission.userId, submission.type, submission.createdAt);
+    }
+    logger.error(
+      { submissionId, err: message, attemptsMade: job.attemptsMade, final: state.final },
+      'Submission evaluation failed',
+    );
     throw err;
   }
 }
 
-const worker = new Worker<SubmissionJobData>(
-  'ai-submissions',
-  processSubmissionJob,
-  {
-    connection: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
-    concurrency: Number(process.env.WORKER_CONCURRENCY || 5),
-  },
-);
+/** The user should not lose a weekly check for an evaluation that never produced a result. */
+async function refundQuota(userId: string, type: string, createdAt: Date): Promise<void> {
+  const field = type === 'SPEAKING' ? 'speakingMocksUsed' : 'writingChecksUsed';
+  try {
+    await prisma.quota.updateMany({
+      where: { userId, weekKey: getUtcWeekKey(createdAt), [field]: { gt: 0 } },
+      data: { [field]: { decrement: 1 } },
+    });
+  } catch (refundErr) {
+    logger.error({ userId, err: String(refundErr) }, 'Quota refund failed');
+  }
+}
+
+const worker = new Worker<SubmissionJobData>('ai-submissions', processSubmissionJob, {
+  connection: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
+  concurrency: Number(process.env.WORKER_CONCURRENCY || 5),
+});
 
 worker.on('failed', (job, err) => {
   logger.error({ jobId: job?.id, err: err.message }, 'BullMQ job failed');
