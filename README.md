@@ -54,7 +54,7 @@ All environment variables are documented in [`.env.example`](.env.example):
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials (optional) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Telegram Login Widget verification (optional) |
 | `WEB_PORT`, `API_PORT`, `APP_BASE_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`, `CORS_ORIGIN`, `COOKIE_SECURE`, `SSE_EVENTS`, `AI_FAKE` | Service ports, endpoints, cookie security, optional SSE, and CI fixture AI mode |
-| `EMAIL_PROVIDER`, `EMAIL_FROM` | Email transport (`console` for dev) for verification & password reset |
+| `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | Verification & password-reset email via Resend (`console` logs mail locally; `EMAIL_FROM` must be on a domain verified in Resend) |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | Sentry error tracking (optional) |
 
 ## Verification Commands

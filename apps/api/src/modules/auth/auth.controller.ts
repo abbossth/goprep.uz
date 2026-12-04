@@ -5,6 +5,7 @@ import {
   Get,
   HttpException,
   HttpStatus,
+  Logger,
   Post,
   Query,
   Req,
@@ -28,7 +29,8 @@ import {
 } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
-import { ConsoleEmailTransport } from './email.transport.js';
+import { EmailService } from './email.transport.js';
+import { renderResetEmail, renderVerifyEmail } from './email.templates.js';
 
 const RegisterSchema = z.object({
   email: z.string().email(),
@@ -103,10 +105,12 @@ function getAppBaseUrl(): string {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
-    private readonly emailTransport: ConsoleEmailTransport,
+    private readonly emailTransport: EmailService,
   ) {}
 
   private async enforceAuthRateLimit(ip: string, email: string, action: string): Promise<void> {
@@ -264,11 +268,19 @@ export class AuthController {
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       },
     });
-    await this.emailTransport.send({
-      to: user.email,
-      subject: 'Verify your GoPrep.uz email',
-      text: `Verify your account: ${getAppBaseUrl()}/${locale}/auth?verifyToken=${verifyRaw}`,
-    });
+    // The account already exists at this point: a mail outage must not turn a successful
+    // sign-up into an error. The user can request a new link later.
+    const verifyEmail = renderVerifyEmail(
+      locale,
+      `${getAppBaseUrl()}/${locale}/auth?verifyToken=${verifyRaw}`,
+    );
+    await this.emailTransport
+      .send({ to: user.email, ...verifyEmail, idempotencyKey: `verify-${user.id}` })
+      .catch((err: unknown) => {
+        this.logger.error(
+          `Verification email failed for user ${user.id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      });
 
     const { token } = await this.issueSessionAndCookies(user, req, res);
 
@@ -538,11 +550,19 @@ export class AuthController {
         },
       });
       const locale = user.profile?.locale || 'uz';
-      await this.emailTransport.send({
-        to: email,
-        subject: 'Reset your GoPrep.uz password',
-        text: `Reset link (valid 30 min): ${getAppBaseUrl()}/${locale}/auth?resetToken=${rawToken}`,
-      });
+      const resetEmail = renderResetEmail(
+        locale,
+        `${getAppBaseUrl()}/${locale}/auth?resetToken=${rawToken}`,
+      );
+      // Same response whether or not the mail went out, so the endpoint never reveals
+      // which addresses have accounts; failures are logged for the operator instead.
+      await this.emailTransport
+        .send({ to: email, ...resetEmail, idempotencyKey: `reset-${user.id}-${rawToken.slice(0, 16)}` })
+        .catch((err: unknown) => {
+          this.logger.error(
+            `Password reset email failed for user ${user.id}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
     }
     return { sent: true };
   }

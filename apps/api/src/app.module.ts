@@ -13,7 +13,7 @@ import { SubmissionsGateway } from './modules/submissions/submissions.gateway.js
 import { TestsController } from './modules/tests/tests.controller.js';
 import { TutorController } from './modules/tutor/tutor.controller.js';
 import { AdminController } from './modules/admin/admin.controller.js';
-import { ConsoleEmailTransport } from './modules/auth/email.transport.js';
+import { EmailService } from './modules/auth/email.transport.js';
 
 @Module({
   controllers: [
@@ -31,7 +31,7 @@ import { ConsoleEmailTransport } from './modules/auth/email.transport.js';
     StorageService,
     QueueService,
     QuotasService,
-    ConsoleEmailTransport,
+    EmailService,
     JwtAuthGuard,
     RolesGuard,
     RateLimitGuard,
