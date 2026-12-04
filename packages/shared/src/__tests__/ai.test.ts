@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AiService, loadAiConfigFromEnv, type GenAiClientLike } from '../ai/ai.service.js';
+import {
+  AiService,
+  isAiFakeEnabled,
+  loadAiConfigFromEnv,
+  type GenAiClientLike,
+} from '../ai/ai.service.js';
 import { WritingEvaluationSchema } from '../schemas/evaluation.js';
 
 const VALID_WRITING_PAYLOAD = {
@@ -250,6 +255,25 @@ describe('AiService', () => {
     } finally {
       if (prev === undefined) delete process.env.AI_FAKE;
       else process.env.AI_FAKE = prev;
+    }
+  });
+
+  it('ignores AI_FAKE on a Vercel production deployment', () => {
+    const prevFake = process.env.AI_FAKE;
+    const prevEnv = process.env.VERCEL_ENV;
+    try {
+      process.env.AI_FAKE = 'true';
+      delete process.env.VERCEL_ENV;
+      expect(isAiFakeEnabled()).toBe(true);
+      process.env.VERCEL_ENV = 'preview';
+      expect(isAiFakeEnabled()).toBe(true);
+      process.env.VERCEL_ENV = 'production';
+      expect(isAiFakeEnabled()).toBe(false);
+    } finally {
+      if (prevFake === undefined) delete process.env.AI_FAKE;
+      else process.env.AI_FAKE = prevFake;
+      if (prevEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = prevEnv;
     }
   });
 });

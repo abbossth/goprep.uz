@@ -187,6 +187,15 @@ export function estimateGeminiCostUsd(
   return Number(cost.toFixed(6));
 }
 
+/**
+ * AI_FAKE returns schema-valid fixtures at zero cost, for CI and local e2e only.
+ * It is ignored on a Vercel production deployment so a stray env var can never
+ * replace real scores with fixtures.
+ */
+export function isAiFakeEnabled(): boolean {
+  return process.env.AI_FAKE === 'true' && process.env.VERCEL_ENV !== 'production';
+}
+
 export class AiService {
   private readonly client: GenAiClientLike;
   private readonly v1BetaClient: GenAiClientLike;
@@ -232,7 +241,7 @@ export class AiService {
   async generateStructured<T extends z.ZodTypeAny>(
     options: StructuredCallOptions<T> & { requestId?: string },
   ): Promise<{ data: z.infer<T>; model: string; promptVersion: string; usage: AiUsageRecord }> {
-    if (process.env.AI_FAKE === 'true') {
+    if (isAiFakeEnabled()) {
       const fakeData = buildFakeStructuredPayload(options.feature);
       const validated = options.schema.parse(fakeData);
       const usage: AiUsageRecord = {
@@ -332,7 +341,7 @@ export class AiService {
   }
 
   async generateSpeech(options: TtsGenerateOptions): Promise<TtsGenerateResult> {
-    if (process.env.AI_FAKE === 'true') {
+    if (isAiFakeEnabled()) {
       // Minimal valid 44-byte silent PCM WAV header for CI/e2e audio playback
       const wavHeader = Buffer.from(
         'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=',

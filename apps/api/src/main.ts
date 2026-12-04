@@ -15,6 +15,14 @@ async function bootstrap() {
   });
   app.use(requestIdMiddleware);
 
+  // Behind Vercel's proxy the socket address is the proxy, not the user, so every client
+  // would share one IP and one auth rate-limit bucket. Vercel overwrites X-Forwarded-For
+  // (clients cannot spoof it), so trusting it gives req.ip the real client address.
+  // Set TRUST_PROXY=false when running without a proxy that rewrites that header.
+  if (process.env.TRUST_PROXY !== 'false') {
+    app.getHttpAdapter().getInstance().set('trust proxy', true);
+  }
+
   // On Vercel the API shares the web origin and is mounted under a path (e.g. /api/v1);
   // locally it runs at the root of its own port.
   const prefix = (process.env.API_PREFIX ?? '').replace(/^\/+|\/+$/g, '');
