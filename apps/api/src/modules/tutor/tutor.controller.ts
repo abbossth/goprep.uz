@@ -16,6 +16,7 @@ import {
   buildTutorSystemPrompt,
   getTutorTtsStylePrompt,
   loadAiConfigFromEnv,
+  TUTOR_PERSONAS,
   TutorReplySchema,
   type TutorPersona,
 } from '@goprep/shared';
@@ -34,7 +35,7 @@ import { ActivityService } from '../progress/activity.service.js';
 
 const CreateConversationSchema = z.object({
   title: z.string().min(1).max(120).optional(),
-  persona: z.enum(['friendly', 'strict_examiner', 'motivational']).default('friendly'),
+  persona: z.enum(TUTOR_PERSONAS).default('auto'),
 });
 
 const RenameConversationSchema = z.object({
@@ -44,7 +45,7 @@ const RenameConversationSchema = z.object({
 const SendTutorMessageSchema = z.object({
   message: z.string().min(1).max(2000),
   locale: z.enum(['uz', 'ru', 'en']).default('uz'),
-  persona: z.enum(['friendly', 'strict_examiner', 'motivational']).optional(),
+  persona: z.enum(TUTOR_PERSONAS).optional(),
 });
 
 @ApiTags('tutor')
@@ -180,7 +181,8 @@ export class TutorController {
           `Missed ${ans.question.type}: "${ans.question.prompt.slice(0, 90)}" (user=${JSON.stringify(ans.response)}, expected=${JSON.stringify(ans.question.correctAnswer)})`,
       )
       .join('\n');
-    const recentMistakesSummary = [evalSummary, answerSummary].filter(Boolean).join('\n') || undefined;
+    const recentMistakesSummary =
+      [evalSummary, answerSummary].filter(Boolean).join('\n') || undefined;
 
     const persona = (parsed.data.persona ?? conversation.persona) as TutorPersona;
     const systemPrompt = buildTutorSystemPrompt({
@@ -260,7 +262,8 @@ export class TutorController {
     }
 
     const persona = (msg.conversation.persona as TutorPersona) || 'friendly';
-    const voice = persona === 'strict_examiner' ? 'Charon' : 'Kore';
+    const voice =
+      persona === 'strict_examiner' ? 'Charon' : persona === 'hot_tempered' ? 'Algenib' : 'Kore';
     const style = getTutorTtsStylePrompt(persona);
     const cacheKey = createHash('sha256')
       .update(`${msg.content}::${voice}::${style}`)

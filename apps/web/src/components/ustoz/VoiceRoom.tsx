@@ -1,0 +1,626 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import type { LiveServerMessage, Session } from '@google/genai';
+import { Mic, MicOff, PhoneOff, Sparkles, X } from 'lucide-react';
+import { SET_MOOD_TOOL_NAME, USTOZ_MOODS, type TutorPersona, type UstozMood } from '@goprep/shared';
+import { buttonClass, cn } from '@goprep/ui';
+import { UstozOwl, type OwlMood } from '@/components/brand/UstozOwl';
+import { ApiError, apiFetch } from '@/lib/api-client';
+import { PcmPlayer, bytesToBase64, startMicCapture, type MicCapture } from './live-audio';
+
+interface VoiceSession {
+  sessionId: string;
+  token: string;
+  model: string;
+  maxSeconds: number;
+}
+
+interface Turn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+type Phase = 'connecting' | 'live' | 'ending' | 'ended' | 'error';
+
+/** Mic chunks below this level are not sent while Ustoz talks, so echo cannot interrupt it. */
+const BARGE_IN_LEVEL = 0.05;
+const USER_TALKING_LEVEL = 0.035;
+
+/** Room colour per emotion; `light` rooms use dark text. */
+const MOOD_THEME: Record<UstozMood, { bg: string; light?: boolean }> = {
+  neutral: { bg: 'from-brand-600 via-brand-800 to-ink-900' },
+  happy: { bg: 'from-amber-200 via-accent-300 to-accent-500', light: true },
+  laughing: { bg: 'from-yellow-200 via-amber-300 to-orange-400', light: true },
+  proud: { bg: 'from-amber-100 via-yellow-300 to-emerald-400', light: true },
+  thinking: { bg: 'from-violet-500 via-indigo-700 to-ink-900' },
+  surprised: { bg: 'from-cyan-300 via-sky-500 to-blue-800' },
+  sad: { bg: 'from-slate-400 via-slate-600 to-slate-900' },
+  annoyed: { bg: 'from-orange-300 via-orange-500 to-amber-800' },
+  angry: { bg: 'from-red-400 via-red-600 to-red-900' },
+  furious: { bg: 'from-red-600 via-rose-800 to-black' },
+};
+
+function isUstozMood(value: unknown): value is UstozMood {
+  return typeof value === 'string' && (USTOZ_MOODS as readonly string[]).includes(value);
+}
+
+function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, totalSeconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function VoiceRoom({
+  persona,
+  locale,
+  onClose,
+  onOpenTranscript,
+}: {
+  persona: TutorPersona;
+  locale: string;
+  onClose: () => void;
+  onOpenTranscript?: (conversationId: string) => void;
+}) {
+  const t = useTranslations('tutor.voice');
+  const tTutor = useTranslations('tutor');
+
+  const [phase, setPhase] = useState<Phase>('connecting');
+  const [error, setError] = useState<string | null>(null);
+  const [emotion, setEmotion] = useState<UstozMood>('neutral');
+  const [levels, setLevels] = useState({ out: 0, in: 0 });
+  const [speaking, setSpeaking] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [maxSeconds, setMaxSeconds] = useState(300);
+  const [captions, setCaptions] = useState<{ assistant: string; user: string }>({
+    assistant: '',
+    user: '',
+  });
+  const [result, setResult] = useState<{
+    conversationId: string | null;
+    durationSeconds: number;
+    earnedXp: boolean;
+  } | null>(null);
+
+  const sessionRef = useRef<Session | null>(null);
+  const voiceRef = useRef<VoiceSession | null>(null);
+  const micRef = useRef<MicCapture | null>(null);
+  const playerRef = useRef<PcmPlayer | null>(null);
+  const inLevelRef = useRef(0);
+  const turnsRef = useRef<Turn[]>([]);
+  const openRoleRef = useRef<Turn['role'] | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const endingRef = useRef(false);
+
+  const appendTurn = useCallback((role: Turn['role'], text: string) => {
+    if (!text) return;
+    const turns = turnsRef.current;
+    const last = turns[turns.length - 1];
+    if (last && last.role === role && openRoleRef.current === role) {
+      last.text += text;
+    } else {
+      turns.push({ role, text: text.trimStart() });
+    }
+    openRoleRef.current = role;
+    const current = turns[turns.length - 1]!.text;
+    setCaptions((prev) =>
+      role === 'assistant'
+        ? { assistant: current, user: prev.user }
+        : { assistant: '', user: current },
+    );
+  }, []);
+
+  const teardown = useCallback(() => {
+    micRef.current?.stop();
+    micRef.current = null;
+    try {
+      sessionRef.current?.close();
+    } catch {
+      // already closed
+    }
+    sessionRef.current = null;
+    playerRef.current?.close();
+    playerRef.current = null;
+  }, []);
+
+  const finish = useCallback(async () => {
+    if (endingRef.current) return;
+    endingRef.current = true;
+    setPhase('ending');
+    teardown();
+    const voice = voiceRef.current;
+    const durationSeconds = startedAtRef.current
+      ? Math.round((Date.now() - startedAtRef.current) / 1000)
+      : 0;
+    if (!voice) {
+      setPhase('ended');
+      return;
+    }
+    const transcript = turnsRef.current
+      .map((turn) => ({ role: turn.role, text: turn.text.trim().slice(0, 2000) }))
+      .filter((turn) => turn.text.length > 0)
+      .slice(-200);
+    try {
+      const res = await apiFetch<{
+        conversationId: string | null;
+        durationSeconds: number;
+        earnedXp: boolean;
+      }>(`/tutor/voice/session/${voice.sessionId}/finish`, {
+        method: 'POST',
+        body: JSON.stringify({ transcript, durationSeconds, title: t('conversationTitle') }),
+      });
+      setResult(res);
+    } catch {
+      setResult({ conversationId: null, durationSeconds, earnedXp: false });
+    }
+    setPhase('ended');
+  }, [t, teardown]);
+
+  const handleMessage = useCallback(
+    (message: LiveServerMessage) => {
+      const content = message.serverContent;
+      if (content?.interrupted) {
+        playerRef.current?.interrupt();
+        openRoleRef.current = null;
+      }
+      for (const part of content?.modelTurn?.parts ?? []) {
+        if (part.inlineData?.data) playerRef.current?.enqueue(part.inlineData.data);
+      }
+      if (content?.inputTranscription?.text) appendTurn('user', content.inputTranscription.text);
+      if (content?.outputTranscription?.text)
+        appendTurn('assistant', content.outputTranscription.text);
+      if (content?.turnComplete) {
+        openRoleRef.current = null;
+        // Big reactions fade once the line is delivered; anger lingers on purpose.
+        setEmotion((current) =>
+          current === 'laughing' ? 'happy' : current === 'surprised' ? 'neutral' : current,
+        );
+      }
+
+      const calls = message.toolCall?.functionCalls ?? [];
+      if (calls.length > 0) {
+        for (const call of calls) {
+          if (call.name === SET_MOOD_TOOL_NAME && isUstozMood(call.args?.mood)) {
+            setEmotion(call.args.mood);
+          }
+        }
+        sessionRef.current?.sendToolResponse({
+          functionResponses: calls.map((call) => ({
+            id: call.id,
+            name: call.name,
+            response: { result: 'ok' },
+          })),
+        });
+      }
+    },
+    [appendTurn],
+  );
+
+  // Connect once on mount: microphone first (no quota is spent if it is refused), then the
+  // server session, then Gemini Live.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function connect() {
+      // Fresh state per mount (React may mount twice in development).
+      endingRef.current = false;
+      turnsRef.current = [];
+      voiceRef.current = null;
+
+      const player = new PcmPlayer();
+      await player.resume();
+      if (cancelled) return player.close();
+      playerRef.current = player;
+
+      let mic: MicCapture;
+      try {
+        mic = await startMicCapture(
+          (pcm) => {
+            const session = sessionRef.current;
+            if (!session) return;
+            if (playerRef.current?.isPlaying && inLevelRef.current < BARGE_IN_LEVEL) return;
+            session.sendRealtimeInput({
+              audio: { data: bytesToBase64(pcm), mimeType: 'audio/pcm;rate=16000' },
+            });
+          },
+          (level) => {
+            inLevelRef.current = level;
+          },
+        );
+      } catch {
+        if (!cancelled) {
+          setError(t('errors.mic'));
+          setPhase('error');
+          teardown();
+        }
+        return;
+      }
+      if (cancelled) return mic.stop();
+      micRef.current = mic;
+
+      let voice: VoiceSession;
+      try {
+        voice = await apiFetch<VoiceSession>('/tutor/voice/session', {
+          method: 'POST',
+          body: JSON.stringify({ persona, locale }),
+        });
+      } catch (err) {
+        if (cancelled) return;
+        const code = err instanceof ApiError ? err.code : undefined;
+        setError(
+          code === 'VOICE_DAILY_LIMIT'
+            ? t('errors.daily')
+            : code === 'QUOTA_EXCEEDED'
+              ? t('errors.quota')
+              : t('errors.generic'),
+        );
+        setPhase('error');
+        teardown();
+        return;
+      }
+      voiceRef.current = voice;
+      if (cancelled) return void finish();
+      setMaxSeconds(voice.maxSeconds);
+
+      try {
+        const { GoogleGenAI } = await import('@google/genai');
+        const ai = new GoogleGenAI({ apiKey: voice.token, httpOptions: { apiVersion: 'v1alpha' } });
+        const session = await ai.live.connect({
+          model: voice.model,
+          config: {},
+          callbacks: {
+            onmessage: handleMessage,
+            onerror: () => {
+              if (!endingRef.current) {
+                setError(t('errors.dropped'));
+                void finish();
+              }
+            },
+            onclose: () => {
+              if (!endingRef.current) void finish();
+            },
+          },
+        });
+        if (cancelled || endingRef.current) {
+          session.close();
+          return;
+        }
+        sessionRef.current = session;
+        startedAtRef.current = Date.now();
+        setPhase('live');
+        session.sendClientContent({
+          turns: [
+            {
+              role: 'user',
+              parts: [{ text: '(The student has just joined the voice room. Begin now.)' }],
+            },
+          ],
+          turnComplete: true,
+        });
+      } catch {
+        if (cancelled) return;
+        setError(t('errors.generic'));
+        void finish().then(() => setPhase('error'));
+      }
+    }
+
+    void connect();
+    return () => {
+      cancelled = true;
+      // A server session was opened: close it properly so the transcript and XP are saved.
+      if (voiceRef.current && !endingRef.current) void finish();
+      else teardown();
+    };
+    // Mount-only: persona and locale are fixed for the life of a room.
+  }, []);
+
+  // Audio levels drive the beak and the listening glow.
+  useEffect(() => {
+    if (phase !== 'live') return;
+    let frame = 0;
+    let tick = 0;
+    const loop = () => {
+      tick++;
+      if (tick % 2 === 0) {
+        const player = playerRef.current;
+        const out = player?.level() ?? 0;
+        setLevels((prev) => ({ out: prev.out * 0.4 + out * 0.6, in: inLevelRef.current }));
+        setSpeaking(Boolean(player?.isPlaying));
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [phase]);
+
+  // Session clock; the server-issued token also expires at the cap.
+  useEffect(() => {
+    if (phase !== 'live') return;
+    const id = window.setInterval(() => {
+      const started = startedAtRef.current;
+      if (!started) return;
+      const seconds = Math.round((Date.now() - started) / 1000);
+      setElapsed(seconds);
+      if (seconds >= maxSeconds) void finish();
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [phase, maxSeconds, finish]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (phase === 'live') void finish();
+      else if (phase === 'ended' || phase === 'error') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, finish, onClose]);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    micRef.current?.setMuted(next);
+  }
+
+  const userTalking = !muted && levels.in > USER_TALKING_LEVEL && !speaking;
+  const displayEmotion: UstozMood = phase === 'live' ? emotion : 'neutral';
+  const owlMood: OwlMood =
+    phase === 'connecting'
+      ? 'thinking'
+      : phase === 'ended'
+        ? result?.earnedXp
+          ? 'proud'
+          : 'happy'
+        : phase === 'error'
+          ? 'sad'
+          : displayEmotion !== 'neutral'
+            ? displayEmotion
+            : speaking
+              ? 'talking'
+              : userTalking
+                ? 'listening'
+                : 'idle';
+  const theme = MOOD_THEME[phase === 'error' ? 'sad' : displayEmotion];
+  const light = Boolean(theme.light);
+  const remaining = maxSeconds - elapsed;
+
+  const status =
+    phase === 'connecting'
+      ? t('connecting')
+      : phase === 'ending'
+        ? t('saving')
+        : muted
+          ? t('muted')
+          : speaking
+            ? t('speaking')
+            : userTalking
+              ? t('listening')
+              : t('yourTurn');
+
+  const personaLabel =
+    persona === 'auto'
+      ? tTutor('personaAuto')
+      : persona === 'strict_examiner'
+        ? tTutor('personaStrict')
+        : persona === 'hot_tempered'
+          ? tTutor('personaHot')
+          : persona === 'motivational'
+            ? tTutor('personaMotivational')
+            : tTutor('personaFriendly');
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('title')}
+      className={cn(
+        'fixed inset-0 z-[70] flex flex-col overflow-hidden transition-colors duration-500',
+        light ? 'text-ink-900' : 'text-white',
+      )}
+    >
+      {/* one gradient layer per mood, cross-faded */}
+      {(Object.keys(MOOD_THEME) as UstozMood[]).map((key) => (
+        <div
+          key={key}
+          aria-hidden
+          className={cn(
+            'absolute inset-0 bg-gradient-to-b transition-opacity duration-700',
+            MOOD_THEME[key].bg,
+            key === (phase === 'error' ? 'sad' : displayEmotion) ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      ))}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="animate-orb absolute -left-24 top-10 h-80 w-80 rounded-full bg-white/15 blur-3xl" />
+        <div
+          className="animate-orb absolute -right-24 bottom-24 h-96 w-96 rounded-full bg-white/10 blur-3xl"
+          style={{ animationDelay: '1.2s' }}
+        />
+      </div>
+
+      {/* top bar */}
+      <div className="relative flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold backdrop-blur',
+            light ? 'bg-black/10' : 'bg-white/15',
+          )}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {personaLabel}
+        </span>
+        {phase === 'live' ? (
+          <span
+            className={cn(
+              'rounded-full px-3.5 py-1.5 font-mono text-sm font-bold tabular-nums backdrop-blur',
+              light ? 'bg-black/10' : 'bg-white/15',
+              remaining <= 30 && 'animate-pulse bg-red-500/80 text-white',
+            )}
+            aria-label={t('timeLeft')}
+          >
+            {formatClock(remaining)}
+          </span>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={() => (phase === 'live' ? void finish() : onClose())}
+          aria-label={t('close')}
+          className={cn(
+            'grid h-10 w-10 cursor-pointer place-items-center rounded-full backdrop-blur transition-colors',
+            light ? 'bg-black/10 hover:bg-black/20' : 'bg-white/15 hover:bg-white/25',
+          )}
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* stage */}
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-5">
+        <div className="relative">
+          <div
+            aria-hidden
+            className={cn(
+              'absolute inset-6 rounded-full blur-2xl transition-transform duration-150',
+              light ? 'bg-white/60' : 'bg-white/25',
+            )}
+            style={{
+              transform: `scale(${1 + Math.min(0.45, (userTalking ? levels.in : levels.out) * 2.2)})`,
+            }}
+          />
+          <UstozOwl
+            mood={owlMood}
+            mouthOpen={speaking ? levels.out : undefined}
+            size={280}
+            className={cn(
+              'relative h-[min(58vw,280px)] w-[min(58vw,280px)] drop-shadow-2xl',
+              light ? 'text-ink-900' : 'text-black',
+            )}
+          />
+        </div>
+
+        {phase === 'live' && displayEmotion !== 'neutral' ? (
+          <span
+            key={displayEmotion}
+            className={cn(
+              'animate-fade-up mt-3 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider',
+              light ? 'bg-black/10' : 'bg-white/15',
+            )}
+          >
+            {t(`moods.${displayEmotion}`)}
+          </span>
+        ) : null}
+
+        <p
+          className={cn('mt-4 text-sm font-semibold', light ? 'text-ink-900/70' : 'text-white/75')}
+          aria-live="polite"
+        >
+          {phase === 'error' ? error : phase === 'ended' ? null : status}
+        </p>
+
+        {/* captions */}
+        {phase === 'live' || phase === 'ending' ? (
+          <div className="mt-5 w-full max-w-2xl space-y-2 text-center">
+            {captions.assistant ? (
+              <p className="font-display text-lg font-bold leading-snug text-balance sm:text-2xl">
+                {captions.assistant.length > 220
+                  ? `…${captions.assistant.slice(-220)}`
+                  : captions.assistant}
+              </p>
+            ) : null}
+            {captions.user ? (
+              <p className={cn('text-sm italic', light ? 'text-ink-900/70' : 'text-white/70')}>
+                {t('you')}:{' '}
+                {captions.user.length > 140 ? `…${captions.user.slice(-140)}` : captions.user}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {phase === 'ended' ? (
+          <div
+            className={cn(
+              'animate-fade-up mt-6 w-full max-w-sm rounded-3xl p-5 text-center backdrop-blur',
+              light ? 'bg-white/60' : 'bg-white/10 ring-1 ring-white/15',
+            )}
+          >
+            <p className="font-display text-xl font-extrabold">{t('endedTitle')}</p>
+            <p className={cn('mt-1 text-sm', light ? 'text-ink-900/70' : 'text-white/75')}>
+              {t('endedSummary', { duration: formatClock(result?.durationSeconds ?? 0) })}
+            </p>
+            {result?.earnedXp ? (
+              <p className="mt-3 inline-flex rounded-full bg-accent-400 px-3 py-1 text-sm font-extrabold text-ink-900">
+                +30 XP
+              </p>
+            ) : null}
+            <div className="mt-5 grid gap-2">
+              {result?.conversationId && onOpenTranscript ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenTranscript(result.conversationId!)}
+                  className={buttonClass('accent', 'md')}
+                >
+                  {t('openTranscript')}
+                </button>
+              ) : null}
+              <button type="button" onClick={onClose} className={buttonClass('secondary', 'md')}>
+                {t('close')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {phase === 'error' ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className={buttonClass('secondary', 'md', 'mt-6')}
+          >
+            {t('close')}
+          </button>
+        ) : null}
+      </div>
+
+      {/* controls */}
+      {phase === 'live' || phase === 'connecting' ? (
+        <div className="relative flex items-center justify-center gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
+          <button
+            type="button"
+            onClick={toggleMute}
+            disabled={phase !== 'live'}
+            aria-pressed={muted}
+            aria-label={muted ? t('unmute') : t('mute')}
+            className={cn(
+              'grid h-14 w-14 cursor-pointer place-items-center rounded-full backdrop-blur transition-colors disabled:opacity-50',
+              muted
+                ? 'bg-white text-ink-900'
+                : light
+                  ? 'bg-black/10 hover:bg-black/20'
+                  : 'bg-white/15 hover:bg-white/25',
+            )}
+          >
+            {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void finish()}
+            className="inline-flex h-14 cursor-pointer items-center gap-2 rounded-full bg-red-500 px-7 font-bold text-white shadow-lg shadow-red-900/30 transition-colors hover:bg-red-600"
+          >
+            <PhoneOff className="h-5 w-5" />
+            {t('end')}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

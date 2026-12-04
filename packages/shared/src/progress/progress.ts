@@ -34,6 +34,7 @@ export const XP_REWARDS = {
   READING: 40,
   LISTENING: 40,
   TUTOR_MESSAGE: 5,
+  VOICE_SESSION: 30,
 } as const;
 
 export type ActivityKind = keyof typeof XP_REWARDS;

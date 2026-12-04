@@ -11,6 +11,7 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "@google/genai": "3.7.0",
     "@goprep/shared": "workspace:*",
     "@goprep/ui": "workspace:*",
     "better-auth": "^1.7.29",

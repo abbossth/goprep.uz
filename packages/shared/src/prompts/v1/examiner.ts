@@ -2,7 +2,15 @@ import type { AppLocale, TestTypeValue } from '../../schemas/evaluation.js';
 
 export const PROMPT_VERSION = 'v1.0.0';
 
-export type TutorPersona = 'friendly' | 'strict_examiner' | 'motivational';
+export const TUTOR_PERSONAS = [
+  'auto',
+  'friendly',
+  'strict_examiner',
+  'hot_tempered',
+  'motivational',
+] as const;
+
+export type TutorPersona = (typeof TUTOR_PERSONAS)[number];
 
 const LANGUAGE_LABELS: Record<AppLocale, string> = {
   uz: 'Uzbek (Latin script)',
@@ -83,9 +91,15 @@ export function buildTutorSystemPrompt(params: {
 }): string {
   const lang = LANGUAGE_LABELS[params.locale];
   const personaStyle: Record<TutorPersona, string> = {
-    friendly: 'Warm, encouraging, patient Uzbek mentor ("Ustoz") who explains simply with relatable examples.',
-    strict_examiner: 'Direct, demanding IELTS examiner who points out band-lowering habits without sugarcoating.',
-    motivational: 'Energetic coach who builds confidence while giving concrete daily practice drills.',
+    friendly:
+      'Warm, encouraging, patient Uzbek mentor ("Ustoz") who explains simply with relatable examples.',
+    strict_examiner:
+      'Direct, demanding IELTS examiner who points out band-lowering habits without sugarcoating.',
+    auto: 'Adaptive Uzbek mentor ("Ustoz") who reads the student and switches style: warm and playful when they try, strict when they make excuses, loudly irritated when they are rude or off-topic, gentle when they are upset.',
+    hot_tempered:
+      'Grumpy, hot-tempered Uzbek teacher who scolds loudly and impatiently (no profanity or personal insults) but always gives the correct explanation.',
+    motivational:
+      'Energetic coach who builds confidence while giving concrete daily practice drills.',
   };
 
   return [
@@ -101,11 +115,19 @@ export function buildTutorSystemPrompt(params: {
 }
 
 export function getTutorTtsStylePrompt(persona: TutorPersona): string {
+  return `${tutorTtsTone(persona)}. Native Uzbek pronunciation: the Latin letter "x" is always the throaty Russian "х" (xush, xato, yaxshi), never "s"; "q" is a deep uvular k; "g‘" and "o‘" as in native Uzbek`;
+}
+
+function tutorTtsTone(persona: TutorPersona): string {
   switch (persona) {
     case 'friendly':
       return 'Warm, clear, encouraging Uzbek teacher tone at a natural conversational pace';
     case 'strict_examiner':
       return 'Calm, authoritative, precise examiner tone with clear articulation';
+    case 'auto':
+      return 'Expressive, natural Uzbek teacher tone that matches the emotion of the text';
+    case 'hot_tempered':
+      return 'Irritated, loud, impatient, grumbling teacher tone, sharp and fast';
     case 'motivational':
       return 'Upbeat, energetic, inspiring coach tone';
   }

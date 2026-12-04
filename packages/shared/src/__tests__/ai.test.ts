@@ -6,6 +6,11 @@ import {
   type GenAiClientLike,
 } from '../ai/ai.service.js';
 import { WritingEvaluationSchema } from '../schemas/evaluation.js';
+import {
+  buildUstozLivePrompt,
+  setMoodToolDeclaration,
+  USTOZ_VOICES,
+} from '../prompts/v1/ustoz-live.js';
 
 const VALID_WRITING_PAYLOAD = {
   criteria: {
@@ -165,6 +170,37 @@ describe('AiService', () => {
     expect(token.model).toBe('gemini-3.8-live');
   });
 
+  it('locks voice, prompt and mood tool into the Live token', async () => {
+    const authCreate = vi.fn().mockResolvedValue({ name: 'auth_tokens/voice' });
+    const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'secret' }), undefined, {
+      interactions: { create: vi.fn() },
+      authTokens: { create: authCreate },
+    });
+    const prompt = buildUstozLivePrompt({ locale: 'uz', persona: 'hot_tempered' });
+    await service.createLiveEphemeralToken({
+      systemInstruction: prompt,
+      voice: USTOZ_VOICES.hot_tempered,
+      functionDeclarations: [setMoodToolDeclaration()],
+      maxSessionSeconds: 300,
+    });
+
+    interface LiveConfig {
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: string } } };
+      tools: Array<{ functionDeclarations: Array<{ name: string }> }>;
+      systemInstruction: { parts: Array<{ text: string }> };
+    }
+    const sent = authCreate.mock.calls[0]![0] as {
+      config: { uses: number; expireTime: string; liveConnectConstraints: { config: LiveConfig } };
+    };
+    const live = sent.config.liveConnectConstraints.config;
+    expect(sent.config.uses).toBe(1);
+    expect(Date.parse(sent.config.expireTime) - Date.now()).toBeLessThan(340_000);
+    expect(live.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Algenib');
+    expect(live.tools[0]!.functionDeclarations[0]!.name).toBe('set_mood');
+    expect(live.systemInstruction.parts[0]!.text).toContain('no swear words');
+    expect(JSON.stringify(sent)).not.toContain('secret');
+  });
+
   it('aborts a timed-out request and falls back without retrying the slow model', async () => {
     const signals: AbortSignal[] = [];
     const createMock = vi
@@ -232,11 +268,10 @@ describe('AiService', () => {
     process.env.AI_FAKE = 'true';
     try {
       const createMock = vi.fn();
-      const service = new AiService(
-        loadAiConfigFromEnv({ GEMINI_API_KEY: 'unused' }),
-        undefined,
-        { interactions: { create: createMock }, authTokens: { create: vi.fn() } },
-      );
+      const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'unused' }), undefined, {
+        interactions: { create: createMock },
+        authTokens: { create: vi.fn() },
+      });
 
       const writing = await service.generateStructured({
         feature: 'WRITING_T2',

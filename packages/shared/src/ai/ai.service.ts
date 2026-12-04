@@ -62,6 +62,15 @@ export interface EphemeralLiveTokenResult {
   expireTime: string;
 }
 
+export interface LiveTokenOptions {
+  systemInstruction: string;
+  /** Gemini prebuilt voice name, e.g. "Puck". */
+  voice?: string;
+  functionDeclarations?: Array<Record<string, unknown>>;
+  /** Hard cap for the session; the token expires shortly after it. */
+  maxSessionSeconds?: number;
+}
+
 export interface GenAiInteractionLike {
   output_text?: string | null;
   output_audio?: { data?: string; mime_type?: string } | null;
@@ -199,6 +208,8 @@ export function isAiFakeEnabled(): boolean {
 export class AiService {
   private readonly client: GenAiClientLike;
   private readonly v1BetaClient: GenAiClientLike;
+  /** Ephemeral tokens are only issued on v1alpha. */
+  private readonly liveClient: GenAiClientLike;
   /** One breaker per model, so a failing primary model never blocks its fallback. */
   private readonly breakers = new Map<string, CircuitBreaker>();
 
@@ -210,6 +221,7 @@ export class AiService {
     if (injectedClient) {
       this.client = injectedClient;
       this.v1BetaClient = injectedClient;
+      this.liveClient = injectedClient;
     } else {
       const sdkClient = new GoogleGenAI({ apiKey: this.config.apiKey });
       const betaClient = new GoogleGenAI({
@@ -218,6 +230,10 @@ export class AiService {
       });
       this.client = sdkClient as unknown as GenAiClientLike;
       this.v1BetaClient = betaClient as unknown as GenAiClientLike;
+      this.liveClient = new GoogleGenAI({
+        apiKey: this.config.apiKey,
+        httpOptions: { apiVersion: 'v1alpha' },
+      }) as unknown as GenAiClientLike;
     }
   }
 
@@ -425,24 +441,37 @@ export class AiService {
   }
 
   /**
-   * Mints a short-lived Live API ephemeral token (Phase 3) so the browser connects directly.
+   * Mints a single-use Live API ephemeral token so the browser talks to Gemini directly
+   * without ever seeing the API key. The whole session config (prompt, voice, tools) is
+   * locked into the token, so a client cannot reuse it as a general-purpose model.
    */
-  async createLiveEphemeralToken(systemInstruction: string): Promise<EphemeralLiveTokenResult> {
-    const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  async createLiveEphemeralToken(
+    options: LiveTokenOptions | string,
+  ): Promise<EphemeralLiveTokenResult> {
+    const opts: LiveTokenOptions =
+      typeof options === 'string' ? { systemInstruction: options } : options;
+    const sessionSeconds = opts.maxSessionSeconds ?? 30 * 60;
+    // A little slack after the session cap so the closing line is not cut mid-word.
+    const expireTime = new Date(Date.now() + (sessionSeconds + 30) * 1000).toISOString();
     const newSessionExpireTime = new Date(Date.now() + 60 * 1000).toISOString();
-    const token = await this.v1BetaClient.authTokens.create({
+    const config: Record<string, unknown> = {
+      responseModalities: ['AUDIO'],
+      systemInstruction: { parts: [{ text: opts.systemInstruction }] },
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      ...(opts.voice
+        ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice } } } }
+        : {}),
+      ...(opts.functionDeclarations?.length
+        ? { tools: [{ functionDeclarations: opts.functionDeclarations }] }
+        : {}),
+    };
+    const token = await this.liveClient.authTokens.create({
       config: {
         uses: 1,
         expireTime,
         newSessionExpireTime,
-        liveConnectConstraints: {
-          model: this.config.liveModel,
-          config: {
-            sessionResumption: {},
-            responseModalities: ['AUDIO'],
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-          },
-        },
+        liveConnectConstraints: { model: this.config.liveModel, config },
       },
     });
 
@@ -571,7 +600,7 @@ function buildFakeStructuredPayload(feature: string): unknown {
   if (feature === 'TUTOR_CHAT') {
     return {
       reply:
-        "Salom! Writing Task 2 da Coherence & Cohesion balini oshirish uchun har bir abzatsni aniq topic sentence bilan boshlang va fikrlarni misollar bilan bog‘lang.",
+        'Salom! Writing Task 2 da Coherence & Cohesion balini oshirish uchun har bir abzatsni aniq topic sentence bilan boshlang va fikrlarni misollar bilan bog‘lang.',
       followUpSuggestions: [
         'Menga Band 7.5 kirish qismi namunasini ko‘rsat',
         'Oxirgi inshomdagi xatolarni tushuntir',
@@ -615,7 +644,8 @@ function buildFakeStructuredPayload(feature: string): unknown {
         original: 'Online university education offers flexibility',
         suggestion: 'Remote higher education provides considerable flexibility',
         explanation: 'Use stronger academic collocations to raise Lexical Resource.',
-        explanationUz: 'Lexical Resource balini oshirish uchun akademik kollokatsiyadan foydalaning.',
+        explanationUz:
+          'Lexical Resource balini oshirish uchun akademik kollokatsiyadan foydalaning.',
         category: 'vocabulary',
       },
     ],
@@ -630,9 +660,9 @@ function buildFakeStructuredPayload(feature: string): unknown {
       {
         targetDelta: '+1.0',
         action: 'Vary sentence openings and replace repeated nouns with synonyms.',
-        actionUz: 'Gap boshlanishlarini xilma-xil qiling va takroriy so‘zlarni sinonimlar bilan almashtiring.',
+        actionUz:
+          'Gap boshlanishlarini xilma-xil qiling va takroriy so‘zlarni sinonimlar bilan almashtiring.',
       },
     ],
   };
 }
-

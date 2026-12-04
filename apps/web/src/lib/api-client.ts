@@ -3,6 +3,18 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:4000';
 
+/** Error from the API, keeping the HTTP status and the machine-readable `code` when present. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 function readCookie(name: string): string | null {
@@ -58,7 +70,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         : errorBody?.fieldErrors
           ? JSON.stringify(errorBody.fieldErrors)
           : JSON.stringify(errorBody ?? 'Request failed');
-    throw new Error(message);
+    throw new ApiError(
+      message,
+      res.status,
+      typeof errorBody?.code === 'string' ? errorBody.code : undefined,
+    );
   }
 
   return res.json() as Promise<T>;

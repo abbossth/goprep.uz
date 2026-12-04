@@ -12,6 +12,7 @@ import { SubmissionsController } from './modules/submissions/submissions.control
 import { SubmissionsGateway } from './modules/submissions/submissions.gateway.js';
 import { TestsController } from './modules/tests/tests.controller.js';
 import { TutorController } from './modules/tutor/tutor.controller.js';
+import { VoiceController } from './modules/tutor/voice.controller.js';
 import { AdminController } from './modules/admin/admin.controller.js';
 import { EmailService } from './modules/auth/email.transport.js';
 import { ActivityService } from './modules/progress/activity.service.js';
@@ -24,6 +25,7 @@ import { ActivityService } from './modules/progress/activity.service.js';
     SubmissionsController,
     TestsController,
     TutorController,
+    VoiceController,
     AdminController,
   ],
   providers: [

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_FREE_PLAN_LIMITS,
-  evaluateQuota,
-  getUtcWeekKey,
-} from '../quota/quota.js';
+import { DEFAULT_FREE_PLAN_LIMITS, evaluateQuota, getUtcWeekKey } from '../quota/quota.js';
 
 describe('Quota Logic', () => {
   it('enforces weekly Free plan limits', () => {
