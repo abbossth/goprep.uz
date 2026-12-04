@@ -8,6 +8,7 @@ import { AudioLines, Mic, Plus, SendHorizontal, Trash2, Volume2 } from 'lucide-r
 import { TUTOR_PERSONAS, type TutorPersona } from '@goprep/shared';
 import { Badge, buttonClass, cn } from '@goprep/ui';
 import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
+import { useFaceQuirks } from '@/components/ustoz/useFaceQuirks';
 import { apiFetch } from '@/lib/api-client';
 import {
   isVoiceSupported,
@@ -68,6 +69,7 @@ export default function TutorPage() {
       .then(({ user }) => setIsAdmin(user.role === 'ADMIN'))
       .catch(() => undefined);
   }, []);
+  const heroQuirk = useFaceQuirks(true, undefined, { firstMs: [4000, 7000] });
   const personaOptions = isAdmin ? [...PERSONAS, ...ADMIN_PERSONAS] : PERSONAS;
   const [messages, setMessages] = useState<TutorMsg[]>([]);
   const [input, setInput] = useState('');
@@ -231,6 +233,7 @@ export default function TutorPage() {
             <div aria-hidden className="absolute inset-4 rounded-full bg-accent-400/30 blur-2xl" />
             <UstozFace
               mood={activePersona.mood}
+              quirk={heroQuirk}
               size={180}
               className="animate-float relative h-36 w-36 text-black sm:h-44 sm:w-44"
             />

@@ -13,6 +13,7 @@ import { Mic, MicOff, PhoneOff, Sparkles, X } from 'lucide-react';
 import { SET_MOOD_TOOL_NAME, USTOZ_MOODS, type TutorPersona, type UstozMood } from '@goprep/shared';
 import { buttonClass, cn } from '@goprep/ui';
 import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
+import { useFaceQuirks } from '@/components/ustoz/useFaceQuirks';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
   bytesToBase64,
@@ -645,6 +646,20 @@ export function VoiceRoom({
     );
   }, [faceMood]);
 
+  // Idle habits (gum, bubble, burp) only while Ustoz is calm and nobody is talking.
+  const quirk = useFaceQuirks(
+    phase === 'live' && !speaking && !userTalking && touchMood === null && CALM_MOODS.has(faceMood),
+    () =>
+      owlRef.current?.animate(
+        [
+          { transform: 'scale(1, 1)' },
+          { transform: 'scale(1.04, 0.95) translateY(3px)' },
+          { transform: 'scale(1, 1)' },
+        ],
+        { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)' },
+      ),
+  );
+
   const clock = motion.t;
   // Calm, breathing motion: a slow sway that grows a little with the voice.
   const sway = motion.sway;
@@ -792,6 +807,7 @@ export function VoiceRoom({
             >
               <UstozFace
                 mood={faceMood}
+                quirk={quirk}
                 mouthOpen={phase === 'live' && speaking ? motion.mouth : undefined}
                 look={gaze}
                 size={280}

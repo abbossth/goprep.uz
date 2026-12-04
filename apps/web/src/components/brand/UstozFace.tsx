@@ -5,6 +5,19 @@ import type { OwlMood } from './UstozOwl';
 /** Everything UstozOwl understands, plus a dozing face for long silences. */
 export type FaceMood = OwlMood | 'sleepy';
 
+/** Little idle habits: chewing gum, blowing a bubble, the pop, and a burp. */
+export type FaceQuirk = 'chew' | 'bubble' | 'pop' | 'burp';
+
+const QUIRK_EYES: Record<
+  FaceQuirk,
+  { x: number; y: number; r: number; sx: number; sy: number } | null
+> = {
+  chew: null,
+  bubble: { x: 3, y: 5, r: 0, sx: 0.95, sy: 0.95 },
+  pop: { x: 0, y: 2, r: 0, sx: 1.1, sy: 0.12 },
+  burp: { x: 0, y: 3, r: 0, sx: 1.05, sy: 0.5 },
+};
+
 /**
  * "Ustoz" as a minimal living screen-face: a white rounded display wearing a small Chust doppi.
  * Only the face changes with the mood (eye shape, mouth, brows, outline colour, little symbols);
@@ -108,9 +121,12 @@ export function UstozFace({
   mood = 'idle',
   mouthOpen,
   look,
+  quirk = null,
   className,
   title = 'Ustoz AI',
 }: {
+  /** An idle habit to play over the mood (ignored while talking). */
+  quirk?: FaceQuirk | null;
   size?: number;
   mood?: FaceMood;
   /** 0–1 live voice level: opens the mouth while speaking. */
@@ -121,10 +137,13 @@ export function UstozFace({
   title?: string;
 }) {
   const color = COLORS[mood];
-  const eye = EYES[mood];
-  const arc = ARC_EYES.has(mood);
+  const talkingNow = mouthOpen !== undefined && mouthOpen > 0.02;
+  const activeQuirk = talkingNow ? null : quirk;
+  const quirkEye = activeQuirk ? QUIRK_EYES[activeQuirk] : null;
+  const eye = quirkEye ?? EYES[mood];
+  const arc = ARC_EYES.has(mood) && !quirkEye;
   const brow = BROWS[mood];
-  const talking = mouthOpen !== undefined && mouthOpen > 0.02;
+  const talking = talkingNow;
   const mouth = MOUTH[mood];
   const gx = (look?.x ?? 0) * 0.8;
   const gy = (look?.y ?? 0) * 0.8;
@@ -140,7 +159,7 @@ export function UstozFace({
           : 'animate-float';
 
   const eyeTransform = (side: -1 | 1) =>
-    `translate(${eye.x + gx}px, ${eye.y + gy}px) rotate(${-eye.r * side}deg) scale(${eye.sx}, ${eye.sy})`;
+    `translate(${(activeQuirk === 'bubble' ? -side * eye.x : eye.x) + gx}px, ${eye.y + gy}px) rotate(${-eye.r * side}deg) scale(${eye.sx}, ${eye.sy})`;
 
   return (
     <svg
@@ -158,9 +177,6 @@ export function UstozFace({
           <stop offset="100%" stopColor="#eef2f7" />
         </radialGradient>
       </defs>
-
-      {/* ground shadow */}
-      <ellipse cx="120" cy="222" rx="64" ry="6" fill="currentColor" opacity="0.18" />
 
       <g className={bodyAnimation} style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}>
         {/* furious: flames flicker up behind the face */}
@@ -238,8 +254,8 @@ export function UstozFace({
           rx="58"
           fill="url(#ustoz-face-screen)"
           stroke={color}
-          strokeWidth="6"
-          style={{ ...ease(400), filter: `drop-shadow(0 8px 22px ${color}55)` }}
+          strokeWidth="4.5"
+          style={{ ...ease(400), filter: `drop-shadow(0 6px 18px ${color}40)` }}
         />
 
         {/* doppi: a black Chust cap with white pepper motifs, sitting on the top edge */}
@@ -250,19 +266,11 @@ export function UstozFace({
             transformOrigin: '120px 62px',
           }}
         >
-          <path
-            d="M70 64 L78 26 Q120 12 162 26 L170 64 Z"
-            fill="#0b0f19"
-            stroke="#475569"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-          <path d="M70 64 L170 64 L167 72 L73 72 Z" fill="#f8fafc" />
-          <g fill="#f8fafc">
-            <path d="M88 54 q4 -16 12 -19 q-5 9 -4 19 z" />
-            <path d="M109 53 q4 -17 12 -20 q-5 10 -4 20 z" />
-            <path d="M131 53 q4 -17 12 -20 q-5 10 -4 20 z" />
-            <path d="M151 55 q3 -13 9 -16 q-4 8 -3 16 z" />
+          <path d="M74 64 L81 32 Q120 20 159 32 L166 64 Z" fill="#0b0f19" />
+          <rect x="74" y="62" width="92" height="5" rx="2.5" fill="#f8fafc" />
+          <g fill="none" stroke="#f8fafc" strokeWidth="3" strokeLinecap="round">
+            <path d="M101 54 q2 -10 8 -13" />
+            <path d="M131 54 q2 -10 8 -13" />
           </g>
         </g>
 
@@ -278,11 +286,11 @@ export function UstozFace({
                 style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
               >
                 <rect
-                  x={side === -1 ? 77 : 137}
-                  y="100"
-                  width="26"
-                  height="34"
-                  rx="13"
+                  x={side === -1 ? 79 : 139}
+                  y="104"
+                  width="22"
+                  height="28"
+                  rx="11"
                   fill={INK}
                 />
               </g>
@@ -325,7 +333,9 @@ export function UstozFace({
           ))}
 
           {/* mouth: follows the voice while talking, otherwise shows the mood */}
-          {talking ? (
+          {!talking && activeQuirk ? (
+            <QuirkMouth quirk={activeQuirk} />
+          ) : talking ? (
             <rect
               x="108"
               y={150 - level * 9}
@@ -351,11 +361,7 @@ export function UstozFace({
           )}
         </g>
 
-        {/* cheeks */}
-        <g style={{ ...ease(400), opacity: arc || mood === 'listening' ? 0.55 : 0 }} fill="#fb7185">
-          <ellipse cx="64" cy="146" rx="11" ry="6" />
-          <ellipse cx="176" cy="146" rx="11" ry="6" />
-        </g>
+        {activeQuirk ? <QuirkEffects quirk={activeQuirk} /> : null}
 
         {/* little symbols */}
         {mood === 'angry' ? (
@@ -472,4 +478,76 @@ export function UstozFace({
       </g>
     </svg>
   );
+}
+
+function QuirkMouth({ quirk }: { quirk: FaceQuirk }) {
+  if (quirk === 'chew') {
+    return (
+      <path
+        d="M112 151 Q120 156 128 151"
+        fill="none"
+        strokeWidth="6"
+        strokeLinecap="round"
+        stroke={INK}
+        className="animate-chew"
+      />
+    );
+  }
+  if (quirk === 'burp') {
+    return <ellipse cx="120" cy="153" rx="7" ry="8" fill={INK} className="animate-burp-mouth" />;
+  }
+  // bubble and pop: lips pursed around the gum
+  return <ellipse cx="120" cy="152" rx="5" ry="4" fill={INK} />;
+}
+
+function QuirkEffects({ quirk }: { quirk: FaceQuirk }) {
+  if (quirk === 'bubble') {
+    return (
+      <g className="animate-bubble" aria-hidden="true">
+        <circle cx="120" cy="174" r="26" fill="#f9a8d4" stroke="#f472b6" strokeWidth="2.5" />
+        <ellipse
+          cx="110"
+          cy="164"
+          rx="7"
+          ry="4.5"
+          fill="#fff"
+          opacity="0.7"
+          transform="rotate(-30 110 164)"
+        />
+      </g>
+    );
+  }
+  if (quirk === 'pop') {
+    return (
+      <g fill="#f472b6" aria-hidden="true">
+        {[
+          [92, 160, -20],
+          [148, 162, 25],
+          [104, 186, -60],
+          [138, 188, 60],
+          [120, 196, 90],
+        ].map(([x, y, r]) => (
+          <ellipse
+            key={`${x}-${y}`}
+            cx={x}
+            cy={y}
+            rx="7"
+            ry="4"
+            transform={`rotate(${r} ${x} ${y})`}
+            className="animate-pop"
+          />
+        ))}
+      </g>
+    );
+  }
+  if (quirk === 'burp') {
+    return (
+      <g fill="#e2e8f0" aria-hidden="true" className="animate-puff">
+        <circle cx="146" cy="160" r="7" />
+        <circle cx="156" cy="152" r="9" />
+        <circle cx="168" cy="146" r="6" />
+      </g>
+    );
+  }
+  return null;
 }

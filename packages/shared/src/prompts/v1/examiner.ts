@@ -127,7 +127,7 @@ export function buildTutorSystemPrompt(params: {
 }
 
 export function getTutorTtsStylePrompt(persona: TutorPersona): string {
-  return `${tutorTtsTone(persona)}. Native Uzbek pronunciation: the Latin letter "x" is always the throaty Russian "х" (xush, xato, yaxshi), never "s"; "q" is a deep uvular k; "g‘" and "o‘" as in native Uzbek`;
+  return `${tutorTtsTone(persona)}. Native Uzbek pronunciation: the Latin letter "x" is always the hard throaty Russian "х" (xush, xato, yaxshi), never "s" or "iks", and "h" is a soft h; "e" stays e, never a (tentak, kerak); "q" is a deep uvular k; "g‘" and "o‘" as in native Uzbek`;
 }
 
 function tutorTtsTone(persona: TutorPersona): string {
