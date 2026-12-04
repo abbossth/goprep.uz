@@ -41,6 +41,18 @@ type Phase = 'connecting' | 'live' | 'ending' | 'ended' | 'error';
 /** Mic chunks below this level are not sent while Ustoz talks, so echo cannot interrupt it. */
 const BARGE_IN_LEVEL = 0.05;
 const USER_TALKING_LEVEL = 0.035;
+const REST_MOTION = {
+  t: 0,
+  sway: 0,
+  mouth: 0,
+  nod: 0,
+  browLift: 0,
+  lid: 0,
+  wide: 0,
+  round: 0,
+  paused: false,
+  pace: 0,
+};
 
 const POKE_WINDOW_MS = 3000;
 const IDLE_SLEEP_MS = 20_000;
@@ -105,7 +117,7 @@ export function VoiceRoom({
   const [error, setError] = useState<string | null>(null);
   const [emotion, setEmotion] = useState<UstozMood>('neutral');
   const [reaction, setReaction] = useState<UstozMood | null>(null);
-  const [motion, setMotion] = useState({ t: 0, sway: 0, mouth: 0 });
+  const [motion, setMotion] = useState(REST_MOTION);
   const [look, setLook] = useState({ x: 0, y: 0 });
   const reactionTimer = useRef<number | null>(null);
   const owlRef = useRef<HTMLDivElement>(null);
@@ -397,18 +409,73 @@ export function VoiceRoom({
     let tick = 0;
     let sway = 0;
     let mouth = 0;
+    // Prosody followers: syllable beats drive a springy nod, the beat rate is the pace,
+    // silences inside a reply are pauses, and loud accents flash the brows.
+    let avg = 0;
+    let wasAbove = false;
+    let lastBeat = 0;
+    const beats: number[] = [];
+    let nod = 0;
+    let nodV = 0;
+    let brow = 0;
+    let lid = 0;
+    let wide = 0;
+    let round = 0;
+    let quietMs = 0;
+    let lastNow = performance.now();
     const loop = () => {
       tick++;
       if (tick % 2 === 0) {
         const player = playerRef.current;
         const out = player?.level() ?? 0;
+        const playing = Boolean(player?.isPlaying);
+        const now = performance.now();
+        const dt = Math.min(100, now - lastNow);
+        lastNow = now;
         setLevels((prev) => ({ out: prev.out * 0.4 + out * 0.6, in: inLevelRef.current }));
-        setSpeaking(Boolean(player?.isPlaying));
+        setSpeaking(playing);
         setAudioBlocked(player ? !player.running : false);
         // Slow followers of the voice level: the head drifts with the voice instead of jittering.
         sway += (out - sway) * 0.06;
         mouth += (out - mouth) * 0.35;
-        setMotion({ t: performance.now() / 1000, sway, mouth });
+
+        const above = playing && out > Math.max(0.08, avg * 1.25);
+        if (above && !wasAbove && now - lastBeat > 120) {
+          lastBeat = now;
+          beats.push(now);
+          nodV += 0.6 + out * 1.4;
+          if (out > 0.35 && out > avg * 1.7) brow = 1;
+        }
+        wasAbove = above;
+        avg += (out - avg) * 0.05;
+        while (beats.length > 0 && now - beats[0]! > 2000) beats.shift();
+        const pace = beats.length / 2;
+
+        quietMs = playing && out < 0.03 ? quietMs + dt : 0;
+        const paused = quietMs > 280;
+
+        nodV = nodV * 0.8 - nod * 0.18;
+        nod += nodV;
+        brow *= 0.88;
+        const lidTarget = !playing || paused ? 0 : pace < 2.2 ? 0.35 : pace > 4.5 ? -0.2 : 0;
+        lid += (lidTarget - lid) * 0.08;
+        const bright = playing ? (player?.brightness() ?? 0.3) : 0.3;
+        const voiced = out > 0.08 ? 1 : 0;
+        wide += (Math.min(1, Math.max(0, (bright - 0.28) * 3)) * voiced - wide) * 0.3;
+        round += (Math.min(1, Math.max(0, (0.2 - bright) * 5)) * voiced - round) * 0.3;
+
+        setMotion({
+          t: now / 1000,
+          sway,
+          mouth,
+          nod,
+          browLift: Math.max(brow, paused ? 0.45 : 0),
+          lid,
+          wide,
+          round,
+          paused,
+          pace,
+        });
       }
       frame = requestAnimationFrame(loop);
     };
@@ -660,15 +727,35 @@ export function VoiceRoom({
   const clock = motion.t;
   // Calm, breathing motion: a slow sway that grows a little with the voice.
   const sway = motion.sway;
-  const headBob = Math.sin(clock * 1.1) * 1.8 - sway * 4;
+  // Speaking: a springy nod on every beat; a pause freezes the sway and tilts the head
+  // (suspense), and a heated pause leans in.
+  const talkingLive = phase === 'live' && speaking;
+  const heated = faceMood === 'angry' || faceMood === 'furious' || faceMood === 'annoyed';
+  const pausedNow = talkingLive && motion.paused;
+  const headBob =
+    (pausedNow ? 0 : Math.sin(clock * 1.1) * 1.8) - sway * 4 + (talkingLive ? motion.nod * 2.6 : 0);
   const headTilt =
-    Math.sin(clock * 0.7) * (1.2 + sway * 3) +
+    (pausedNow ? (heated ? -2 : 4) : Math.sin(clock * 0.7) * (1.2 + sway * 3)) +
+    (talkingLive ? motion.nod * (motion.pace > 4.5 ? 0.9 : 0.4) : 0) +
     (userTalking ? -4 : faceMood === 'thinking' ? 5 : faceMood === 'sleepy' ? -3 : 0);
-  const headScale = 1 + Math.sin(clock * 1.1) * 0.006 + sway * 0.015;
+  const headScale =
+    1 +
+    Math.sin(clock * 1.1) * 0.006 +
+    sway * 0.015 +
+    (pausedNow && heated ? 0.035 : 0) +
+    (talkingLive && motion.pace < 2.2 && !pausedNow ? 0.012 : 0);
   const followPointer = pointerLook && Date.now() - pointerLook.at < 2500 ? pointerLook : null;
   const gaze =
     followPointer ??
-    (userTalking ? { x: -1, y: 2.5 } : speaking ? { x: look.x * 0.3, y: 0 } : look);
+    (userTalking
+      ? { x: -1, y: 2.5 }
+      : pausedNow
+        ? heated
+          ? { x: 0, y: 1 }
+          : { x: look.x >= 0 ? 6 : -6, y: -5 }
+        : speaking
+          ? { x: look.x * 0.3, y: 0 }
+          : look);
 
   // The room stays the same colour; only Ustoz's face shows the mood.
   // The room is a light card inside the page, not a dark full-screen takeover.
@@ -779,7 +866,8 @@ export function VoiceRoom({
             style={{
               transform: `translateY(${headBob.toFixed(2)}px) rotate(${headTilt.toFixed(2)}deg) scale(${headScale.toFixed(3)})`,
               transformOrigin: '50% 90%',
-              transition: 'transform 250ms ease-out',
+              // Short while talking so beat nods stay crisp; softer otherwise.
+              transition: `transform ${talkingLive ? 110 : 250}ms ease-out`,
             }}
           >
             <div
@@ -805,7 +893,17 @@ export function VoiceRoom({
               <UstozFace
                 mood={faceMood}
                 quirk={quirk}
-                mouthOpen={phase === 'live' && speaking ? motion.mouth : undefined}
+                mouthOpen={talkingLive ? motion.mouth : undefined}
+                live={
+                  talkingLive
+                    ? {
+                        browLift: motion.browLift,
+                        lid: motion.lid,
+                        wide: motion.wide,
+                        round: motion.round,
+                      }
+                    : undefined
+                }
                 look={gaze}
                 size={280}
                 className={cn(

@@ -116,10 +116,23 @@ function ease(ms = 420): CSSProperties {
   };
 }
 
+/** Fine, voice-driven detail on top of the mood (all optional, all small). */
+export interface FaceLive {
+  /** −1…1: brows up (emphasis, suspense) or down. */
+  browLift?: number;
+  /** −0.3…0.6: eyelids lower for slow, deadpan speech; negative opens the eyes wide. */
+  lid?: number;
+  /** 0–1: lips spread for bright vowels (i, e). */
+  wide?: number;
+  /** 0–1: lips rounded for dark vowels (o, u). */
+  round?: number;
+}
+
 export function UstozFace({
   size = 120,
   mood = 'idle',
   mouthOpen,
+  live,
   look,
   quirk = null,
   className,
@@ -131,6 +144,8 @@ export function UstozFace({
   mood?: FaceMood;
   /** 0–1 live voice level: opens the mouth while speaking. */
   mouthOpen?: number;
+  /** Voice-driven brows, eyelids and lip shape while talking. */
+  live?: FaceLive;
   /** Extra gaze offset (about −10…10) so the eyes follow things. */
   look?: { x: number; y: number };
   className?: string;
@@ -148,6 +163,15 @@ export function UstozFace({
   const gx = (look?.x ?? 0) * 0.8;
   const gy = (look?.y ?? 0) * 0.8;
   const level = Math.min(1, Math.max(0, mouthOpen ?? 0));
+  const clamp = (v: number | undefined, lo: number, hi: number) =>
+    Math.min(hi, Math.max(lo, v ?? 0));
+  const browLift = clamp(live?.browLift, -1, 1);
+  const lid = clamp(live?.lid, -0.3, 0.6);
+  const wide = clamp(live?.wide, 0, 1);
+  const round = clamp(live?.round, 0, 1);
+  // Lips: spread for i/e, pursed and taller for o/u, open with the voice.
+  const lipW = 24 + wide * 12 - round * 10;
+  const lipH = 5 + level * 18 + round * level * 6;
 
   const bodyAnimation =
     mood === 'furious'
@@ -159,7 +183,7 @@ export function UstozFace({
           : 'animate-float';
 
   const eyeTransform = (side: -1 | 1) =>
-    `translate(${(activeQuirk === 'bubble' ? -side * eye.x : eye.x) + gx}px, ${eye.y + gy}px) rotate(${-eye.r * side}deg) scale(${eye.sx}, ${eye.sy})`;
+    `translate(${(activeQuirk === 'bubble' ? -side * eye.x : eye.x) + gx}px, ${eye.y + gy}px) rotate(${-eye.r * side}deg) scale(${eye.sx}, ${eye.sy * (1 - lid * 0.6)})`;
 
   return (
     <svg
@@ -293,6 +317,8 @@ export function UstozFace({
                   rx="11"
                   fill={INK}
                 />
+                {/* a tiny catch-light keeps the eyes alive */}
+                <circle cx={side === -1 ? 86 : 146} cy="112" r="3.2" fill="#ffffff" opacity="0.9" />
               </g>
             </g>
           ))}
@@ -324,10 +350,11 @@ export function UstozFace({
               strokeWidth="6"
               strokeLinecap="round"
               style={{
-                ...ease(),
+                ...ease(live ? 160 : 420),
                 stroke: INK,
-                opacity: brow?.o ?? 0,
-                transform: `translateY(${brow?.y ?? 6}px) rotate(${(brow?.r ?? 0) * side * -1}deg)`,
+                // Calm faces hide the brows; a voice accent flashes them up for a moment.
+                opacity: brow?.o ?? Math.min(0.9, Math.max(0, browLift) * 1.6),
+                transform: `translateY(${(brow?.y ?? 2) - browLift * 7}px) rotate(${(brow?.r ?? 0) * side * -1}deg)`,
               }}
             />
           ))}
@@ -337,13 +364,16 @@ export function UstozFace({
             <QuirkMouth quirk={activeQuirk} />
           ) : talking ? (
             <rect
-              x="108"
-              y={150 - level * 9}
-              width="24"
-              height={5 + level * 18}
-              rx={Math.min(12, 2.5 + level * 9)}
+              x={120 - lipW / 2}
+              y={150 - lipH / 2 + 2.5}
+              width={lipW}
+              height={lipH}
+              rx={Math.min(lipW / 2, lipH / 2, 2.5 + level * 9 + round * 6)}
               fill={INK}
-              style={{ transition: 'y 90ms ease-out, height 90ms ease-out' }}
+              style={{
+                transition:
+                  'x 90ms ease-out, y 90ms ease-out, width 90ms ease-out, height 90ms ease-out',
+              }}
             />
           ) : mouth === 'o' ? (
             <ellipse cx="120" cy="154" rx="8" ry="10" fill={INK} />
