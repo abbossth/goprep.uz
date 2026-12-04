@@ -13,7 +13,13 @@ export function createPrismaClient(connectionString = process.env.DATABASE_URL):
   if (!connectionString) {
     throw new Error('DATABASE_URL environment variable is required to initialize PrismaClient');
   }
-  const pool = globalForPrisma.prismaPool ?? new Pool({ connectionString });
+  const pool =
+    globalForPrisma.prismaPool ??
+    new Pool({
+      connectionString,
+      // Without this, a request waits forever for a connection when Postgres is unreachable.
+      connectionTimeoutMillis: Number(process.env.DATABASE_CONNECT_TIMEOUT_MS || 5_000),
+    });
   const adapter = new PrismaPg(pool);
   const client = globalForPrisma.prismaClient ?? new PrismaClient({ adapter });
 

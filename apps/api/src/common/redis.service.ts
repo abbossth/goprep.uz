@@ -7,8 +7,13 @@ export class RedisService implements OnModuleDestroy {
 
   constructor() {
     const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+    // This connection serves request-path commands (rate limits, quota mirror, TTS budget).
+    // `maxRetriesPerRequest: null` would queue them forever while Redis is down, hanging every
+    // guarded request; a bounded retry makes them fail fast so fail-open/closed logic runs.
+    // (BullMQ needs `null`, but it uses its own connections in QueueService, not this one.)
     this.client = new Redis(redisUrl, {
-      maxRetriesPerRequest: null,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 2_000,
       lazyConnect: true,
     });
   }
