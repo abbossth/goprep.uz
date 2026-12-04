@@ -234,7 +234,7 @@ export default function WritingPage() {
 
       <Card className="space-y-4 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Badge tone="teal">
+          <Badge tone="brand">
             {t('words')}: {wordCount} / {taskType === 'WRITING_T1' ? '150+' : '250+'}
           </Badge>
           <div className="flex items-center gap-2">
@@ -392,7 +392,7 @@ export default function WritingPage() {
             <ul className="space-y-2 text-sm">
               {evaluation.feedback.bandBoostTips.map((tip, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <Badge tone="teal">{tip.targetDelta}</Badge>
+                  <Badge tone="brand">{tip.targetDelta}</Badge>
                   <span>{explainLang === 'uz' ? tip.actionUz : tip.action}</span>
                 </li>
               ))}
@@ -408,8 +408,8 @@ export default function WritingPage() {
                   {essayText}
                 </p>
               </div>
-              <div className="rounded-xl border border-teal-200 bg-teal-50/30 p-3 dark:border-teal-900 dark:bg-teal-950/20">
-                <p className="mb-2 text-xs font-bold uppercase text-teal-700 dark:text-teal-300">
+              <div className="rounded-xl border border-brand-200 bg-brand-50/30 p-3 dark:border-brand-900 dark:bg-brand-950/20">
+                <p className="mb-2 text-xs font-bold uppercase text-brand-700 dark:text-brand-300">
                   {t('improvedEssay')}
                 </p>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">

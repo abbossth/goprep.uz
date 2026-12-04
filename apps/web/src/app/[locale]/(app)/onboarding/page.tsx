@@ -54,7 +54,7 @@ export default function OnboardingPage() {
           <div className="space-y-1">
             <label htmlFor="targetBand" className="text-sm font-medium">
               {t('targetBand')}:{' '}
-              <span className="font-bold text-teal-600">{targetBand.toFixed(1)}</span>
+              <span className="font-bold text-brand-600">{targetBand.toFixed(1)}</span>
             </label>
             <input
               id="targetBand"

@@ -71,7 +71,7 @@ export default function DashboardPage() {
         <p className="text-sm text-slate-600 dark:text-slate-300">{error}</p>
         <Link
           href={`/${locale}/auth`}
-          className="inline-flex rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white"
+          className="inline-flex rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
         >
           {tCommon('goToAuth')}
         </Link>
@@ -121,7 +121,7 @@ export default function DashboardPage() {
                   </Badge>
                 )}
               </div>
-              <p className="text-3xl font-extrabold text-teal-600 dark:text-teal-400">
+              <p className="text-3xl font-extrabold text-brand-600 dark:text-brand-400">
                 {bands[skill] !== null ? bands[skill]!.toFixed(1) : '—'}
               </p>
             </Card>

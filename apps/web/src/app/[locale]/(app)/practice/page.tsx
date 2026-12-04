@@ -157,7 +157,7 @@ export default function PracticePage() {
           <Card key={test.id} className="flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Badge tone="teal">{test.skill}</Badge>
+                <Badge tone="brand">{test.skill}</Badge>
                 <Badge>{test.testType}</Badge>
                 {test.isSample && <Badge>{tCommon('sample')}</Badge>}
               </div>
@@ -176,7 +176,7 @@ export default function PracticePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xl font-bold">{activeTest.title}</h2>
             {secondsLeft !== null && (
-              <Badge tone="teal" className="font-mono tabular-nums">
+              <Badge tone="brand" className="font-mono tabular-nums">
                 {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:
                 {String(secondsLeft % 60).padStart(2, '0')}
               </Badge>

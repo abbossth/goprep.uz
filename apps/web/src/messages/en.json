@@ -187,5 +187,178 @@
     "auditTitle": "Audit Log",
     "resetQuota": "Reset weekly quota"
   },
-  "disclaimer": "This is an AI estimate, not an official IELTS score."
+  "disclaimer": "This is an AI estimate, not an official IELTS score.",
+  "landing": {
+    "nav": {
+      "features": "Features",
+      "ustoz": "Ustoz AI",
+      "pricing": "Pricing",
+      "faq": "FAQ",
+      "start": "Start free"
+    },
+    "hero": {
+      "badge": "New: Ustoz AI — your personal IELTS tutor",
+      "title": "Reach your IELTS target with <hl>Ustoz AI</hl>",
+      "subtitle": "Live Speaking practice, Writing scored in seconds, real-format mock tests and a personal plan that tells you exactly what to do each day — all in one place.",
+      "ctaPrimary": "Start free",
+      "ctaSecondary": "Meet Ustoz",
+      "trust": [
+        "Free plan",
+        "No card required",
+        "In Uzbek, Russian and English"
+      ],
+      "card": {
+        "examIn": "Exam in",
+        "days": "{count} days",
+        "forecast": "Forecast",
+        "target": "Target",
+        "streak": "{count}-day streak",
+        "today": "Today's plan",
+        "tasks": [
+          "Speaking Part 2 — 1 topic",
+          "Writing Task 2 — introduction",
+          "10 new words"
+        ],
+        "bubble": "Shall we do 15 minutes of Speaking today? Your fluency is really improving!",
+        "writingChip": "Writing scored"
+      }
+    },
+    "features": {
+      "eyebrow": "One platform",
+      "title": "Everything you need to prepare",
+      "subtitle": "Four sections, a personal plan and an AI tutor by your side at every step.",
+      "soon": "Soon",
+      "items": {
+        "speaking": {
+          "title": "Speaking simulator",
+          "desc": "Parts 1, 2 and 3 in real exam order. Every answer is scored on all 4 criteria."
+        },
+        "writing": {
+          "title": "Writing checker",
+          "desc": "Task 1 and Task 2 essays scored in a minute: mistakes, corrections and an improved model answer."
+        },
+        "mocks": {
+          "title": "Reading & Listening",
+          "desc": "Timed tests, automatic marking and an explanation for every question."
+        },
+        "plan": {
+          "title": "Personal daily plan",
+          "desc": "Based on your exam date and target, we tell you exactly what to do every day."
+        },
+        "vocab": {
+          "title": "Vocabulary trainer",
+          "desc": "The words IELTS needs most — made to stick with spaced repetition."
+        },
+        "games": {
+          "title": "Games",
+          "desc": "Short, fun games to sharpen Speaking and vocabulary every day."
+        }
+      }
+    },
+    "ustoz": {
+      "eyebrow": "Ustoz AI",
+      "title": "Talks like a real tutor",
+      "subtitle": "Ustoz listens, asks follow-up questions and explains your mistakes in the language you understand best. Any time, with endless patience.",
+      "points": [
+        {
+          "title": "Voice conversation",
+          "desc": "Practise Speaking live — Ustoz asks questions just like an examiner."
+        },
+        {
+          "title": "Explains in your language",
+          "desc": "Breaks down tricky grammar and band criteria simply, in Uzbek or Russian."
+        },
+        {
+          "title": "Remembers you",
+          "desc": "Knows your weak spots and picks your next exercises around them."
+        }
+      ],
+      "chat": {
+        "label": "Speaking · Part 1",
+        "q": "Do you prefer studying in the morning or in the evening?",
+        "a": "I prefer morning, because my mind is more fresh.",
+        "tip": "Nice answer! Say “fresher” instead of “more fresh” — it’s a one-syllable adjective. Now extend your reason with one example.",
+        "listening": "Listening…"
+      },
+      "cta": "Talk to Ustoz"
+    },
+    "steps": {
+      "title": "How it works",
+      "items": [
+        {
+          "title": "Set your goal",
+          "desc": "Pick your target band, exam date and Academic or General Training."
+        },
+        {
+          "title": "Practise every day",
+          "desc": "Your plan hands you today's tasks: Speaking, Writing, a test or vocabulary."
+        },
+        {
+          "title": "Track your growth",
+          "desc": "Detailed per-criterion feedback and a band forecast show exactly where you stand."
+        }
+      ]
+    },
+    "pricing": {
+      "title": "Simple, honest pricing",
+      "subtitle": "Start free. Upgrade to Pro when you want more practice.",
+      "popular": "Most popular",
+      "perMonth": "/ mo",
+      "free": {
+        "name": "Free",
+        "price": "0 UZS",
+        "features": [
+          "2 Writing checks per week",
+          "1 Speaking mock per week",
+          "25 messages to Ustoz AI",
+          "Reading & Listening practice"
+        ],
+        "cta": "Start free"
+      },
+      "pro": {
+        "name": "Pro",
+        "price": "99,000 UZS",
+        "features": [
+          "30 Writing checks per week",
+          "15 Speaking mocks per week",
+          "500 messages to Ustoz AI",
+          "Personal daily plan and forecast"
+        ],
+        "cta": "Try Pro",
+        "note": "Click and Payme payments coming soon"
+      }
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "items": [
+        {
+          "q": "How close is the AI score to an official IELTS band?",
+          "a": "Scoring follows the public IELTS band descriptors strictly. It is an AI estimate, not an official score, but it shows clearly where you stand."
+        },
+        {
+          "q": "Does it work on a slow connection?",
+          "a": "Yes. Pages are light and audio loads only when needed — it works well even on mobile 3G."
+        },
+        {
+          "q": "Which languages are supported?",
+          "a": "The interface and Ustoz AI explanations are available in Uzbek, Russian and English."
+        },
+        {
+          "q": "Are both Academic and General Training covered?",
+          "a": "Yes. You choose your module when you sign up and the exercises adapt to it."
+        }
+      ]
+    },
+    "cta": {
+      "title": "Start today — Ustoz is waiting",
+      "subtitle": "Sign-up takes a minute. No card required.",
+      "button": "Start free"
+    },
+    "footer": {
+      "tagline": "The AI IELTS platform for students in Uzbekistan.",
+      "product": "Platform",
+      "language": "Language",
+      "rights": "All rights reserved."
+    }
+  }
 }

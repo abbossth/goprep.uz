@@ -2,10 +2,23 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import { LegalDisclaimer } from '@goprep/ui';
+import { Inter, Onest } from 'next/font/google';
 import { Navbar } from '@/components/Navbar';
+import { Footer } from '@/components/Footer';
 import { routing } from '@/i18n/routing';
 import '../globals.css';
+
+const body = Inter({
+  subsets: ['latin', 'latin-ext', 'cyrillic'],
+  variable: '--font-body',
+  display: 'swap',
+});
+const heading = Onest({
+  subsets: ['latin', 'latin-ext', 'cyrillic'],
+  weight: ['600', '700', '800'],
+  variable: '--font-heading',
+  display: 'swap',
+});
 
 export async function generateMetadata({
   params,
@@ -57,7 +70,7 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning className={`${body.variable} ${heading.variable}`}>
       <head>
         <meta name="color-scheme" content="light dark" />
         <script
@@ -69,15 +82,8 @@ export default async function LocaleLayout({
       <body className="flex min-h-dvh flex-col font-sans antialiased">
         <NextIntlClientProvider messages={messages}>
           <Navbar locale={locale} />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10">{children}</main>
-          <footer className="border-t border-slate-200/80 bg-white/60 py-6 print:hidden dark:border-slate-800 dark:bg-slate-950/60">
-            <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                © {new Date().getFullYear()} GoPrep.uz
-              </span>
-              <LegalDisclaimer />
-            </div>
-          </footer>
+          <main className="flex-1">{children}</main>
+          <Footer locale={locale} />
         </NextIntlClientProvider>
       </body>
     </html>

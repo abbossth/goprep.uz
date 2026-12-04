@@ -263,7 +263,7 @@ export default function AdminPage() {
           {data.tests.map((test) => (
             <div key={test.id} className="flex items-center justify-between py-2 text-xs">
               <div>
-                <Badge tone="teal">{test.skill}</Badge>{' '}
+                <Badge tone="brand">{test.skill}</Badge>{' '}
                 <span className="font-semibold">{test.title}</span>{' '}
                 <span className="text-slate-400">({test.slug})</span>
               </div>

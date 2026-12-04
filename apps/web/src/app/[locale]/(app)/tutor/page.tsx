@@ -188,7 +188,7 @@ export default function TutorPage() {
               key={m.id}
               className={`rounded-2xl p-3.5 text-sm ${
                 m.role === 'user'
-                  ? 'ml-8 bg-teal-600 text-white'
+                  ? 'ml-8 bg-brand-600 text-white'
                   : 'mr-8 bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
               }`}
             >
@@ -198,7 +198,7 @@ export default function TutorPage() {
                   <button
                     type="button"
                     onClick={() => listenMessage(m.id)}
-                    className="text-xs font-semibold text-teal-600 underline dark:text-teal-400 cursor-pointer"
+                    className="text-xs font-semibold text-brand-600 underline dark:text-brand-400 cursor-pointer"
                   >
                     {t('listen')}
                   </button>

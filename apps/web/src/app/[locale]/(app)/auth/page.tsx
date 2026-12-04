@@ -198,7 +198,7 @@ export default function AuthPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Azizbek Karimov"
-                className="w-full rounded-xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 dark:border-slate-700"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 dark:border-slate-700"
               />
             </div>
           )}
@@ -216,7 +216,7 @@ export default function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@goprep.uz"
-                className="w-full rounded-xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 dark:border-slate-700"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 dark:border-slate-700"
               />
             </div>
           )}
@@ -235,7 +235,7 @@ export default function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t('passwordHint')}
-                className="w-full rounded-xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 dark:border-slate-700"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 dark:border-slate-700"
               />
             </div>
           )}
@@ -273,7 +273,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setMode('forgot')}
-              className="font-medium text-teal-600 underline cursor-pointer dark:text-teal-400"
+              className="font-medium text-brand-600 underline cursor-pointer dark:text-brand-400"
             >
               {t('forgotLink')}
             </button>
@@ -282,7 +282,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setMode('login')}
-              className="font-medium text-teal-600 underline cursor-pointer dark:text-teal-400"
+              className="font-medium text-brand-600 underline cursor-pointer dark:text-brand-400"
             >
               {t('backToLogin')}
             </button>

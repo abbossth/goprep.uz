@@ -1,28 +1,133 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
-@custom-variant dark (&:where(:root:has(> head > meta[name="color-scheme"][content="dark"]) *, :root.dark *));
+/* Shared UI components live in a workspace package; make Tailwind scan them too. */
+@source "../../../../packages/ui/src";
+
+/*
+ * Dark mode = explicit choice (meta content="dark" / .dark) OR the OS preference,
+ * unless the user explicitly picked light. Keeps Tailwind dark: classes in sync with light-dark().
+ */
+@custom-variant dark {
+  &:where(:root.dark *, :root:has(> head > meta[name='color-scheme'][content='dark']) *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(:has(> head > meta[name='color-scheme'][content='light'])) *) {
+      @slot;
+    }
+  }
+}
+
+/*
+ * GoPrep.uz design tokens.
+ * brand  = lapis / cobalt blue of Samarkand tilework (primary actions, focus, links)
+ * accent = saffron gold (rewards, streaks, highlights)
+ * Neutrals use Tailwind's slate scale; dark mode sits on a deep navy "ink".
+ */
+@theme {
+  --color-brand-50: #eef3ff;
+  --color-brand-100: #dbe5ff;
+  --color-brand-200: #bfd0ff;
+  --color-brand-300: #93b0ff;
+  --color-brand-400: #6388fb;
+  --color-brand-500: #4063f2;
+  --color-brand-600: #2b46e0;
+  --color-brand-700: #2336c2;
+  --color-brand-800: #22309c;
+  --color-brand-900: #212f7b;
+  --color-brand-950: #171d4a;
+
+  --color-accent-50: #fff8eb;
+  --color-accent-100: #ffecc6;
+  --color-accent-200: #ffd788;
+  --color-accent-300: #ffbe4a;
+  --color-accent-400: #ffa620;
+  --color-accent-500: #f98607;
+  --color-accent-600: #dd6202;
+  --color-accent-700: #b74306;
+  --color-accent-800: #94330c;
+  --color-accent-900: #7a2b0d;
+
+  --color-ink-900: #0b0f1e;
+  --color-ink-800: #121829;
+  --color-ink-700: #1a2236;
+
+  --radius-4xl: 2rem;
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-float-slow: float 9s ease-in-out infinite;
+  --animate-blink: blink 5s infinite;
+  --animate-beak: beak 0.28s ease-in-out infinite alternate;
+  --animate-wave: wave 1.1s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.6s ease-out both;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes blink {
+    0%,
+    92%,
+    100% {
+      transform: scaleY(1);
+    }
+    95% {
+      transform: scaleY(0.08);
+    }
+  }
+  @keyframes beak {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(3px);
+    }
+  }
+  @keyframes wave {
+    0%,
+    100% {
+      transform: scaleY(0.35);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Fonts come from next/font (see [locale]/layout.tsx) as CSS variables. */
+@theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
 
 :root {
   color-scheme: light dark;
-  --surface-bg: light-dark(#f8fafc, #070b14);
-  --surface-fg: light-dark(#0f172a, #f1f5f9);
-  --brand-accent: light-dark(#0d9488, #2dd4bf);
-  accent-color: var(--brand-accent);
+  --surface-bg: light-dark(#f7f8fc, #0b0f1e);
+  --surface-fg: light-dark(#0f172a, #eef1f8);
+  accent-color: var(--color-brand-600);
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
   color-scheme: dark;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
+:root:has(> head > meta[name='color-scheme'][content='light']) {
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
-    --surface-bg: #070b14;
-    --surface-fg: #f1f5f9;
-  }
 }
 
 html,
@@ -31,4 +136,36 @@ body {
   color: var(--surface-fg);
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Subtle Samarkand-style girih grid used behind hero sections. */
+.bg-girih {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklab, var(--color-brand-500) 18%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 22px 22px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-brand-400) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

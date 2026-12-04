@@ -283,7 +283,7 @@ export default function SpeakingPage() {
       ) : (
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
-            <Badge tone="teal">
+            <Badge tone="brand">
               {currentSection.title} · {questionIdx + 1}/{currentSection.questions.length}
             </Badge>
             {combinedBand !== null && (
@@ -332,7 +332,7 @@ export default function SpeakingPage() {
         <Card key={item.id} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Badge tone="teal">{item.partLabel ?? 'SPEAKING'}</Badge>
+              <Badge tone="brand">{item.partLabel ?? 'SPEAKING'}</Badge>
               <Badge
                 tone={
                   item.status === 'DONE'

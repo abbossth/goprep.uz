@@ -187,5 +187,178 @@
     "auditTitle": "Audit jurnali",
     "resetQuota": "Kvotani nolga tushirish"
   },
-  "disclaimer": "Bu AI taxmini bo‘lib, rasmiy IELTS bali emas."
+  "disclaimer": "Bu AI taxmini bo‘lib, rasmiy IELTS bali emas.",
+  "landing": {
+    "nav": {
+      "features": "Imkoniyatlar",
+      "ustoz": "Ustoz AI",
+      "pricing": "Tariflar",
+      "faq": "Savollar",
+      "start": "Bepul boshlash"
+    },
+    "hero": {
+      "badge": "Yangi: Ustoz AI — shaxsiy IELTS ustozingiz",
+      "title": "IELTS maqsadingizga <hl>Ustoz AI</hl> bilan yeting",
+      "subtitle": "Speaking bo‘yicha jonli suhbat, Writing’ni soniyalarda baholash, haqiqiy formatdagi mock testlar va har kuni nima qilishni aytib beradigan shaxsiy reja — barchasi bitta joyda.",
+      "ctaPrimary": "Bepul boshlash",
+      "ctaSecondary": "Ustoz bilan tanishish",
+      "trust": [
+        "Bepul tarif",
+        "Karta talab qilinmaydi",
+        "O‘zbek, rus va ingliz tillarida"
+      ],
+      "card": {
+        "examIn": "Imtihongacha",
+        "days": "{count} kun",
+        "forecast": "Prognoz",
+        "target": "Maqsad",
+        "streak": "{count} kunlik seriya",
+        "today": "Bugungi reja",
+        "tasks": [
+          "Speaking Part 2 — 1 ta mavzu",
+          "Writing Task 2 — kirish qismi",
+          "10 ta yangi so‘z"
+        ],
+        "bubble": "Bugun 15 daqiqa Speaking qilamizmi? Fluency’ingiz yaxshi o‘smoqda!",
+        "writingChip": "Writing baholandi"
+      }
+    },
+    "features": {
+      "eyebrow": "Bitta platforma",
+      "title": "Tayyorgarlik uchun kerak bo‘lgan hamma narsa",
+      "subtitle": "To‘rtta bo‘lim, shaxsiy reja va har qadamda yoningizda bo‘ladigan AI ustoz.",
+      "soon": "Tez orada",
+      "items": {
+        "speaking": {
+          "title": "Speaking simulyatori",
+          "desc": "Part 1, 2 va 3 — haqiqiy imtihon tartibida. Har bir javobingiz 4 mezon bo‘yicha baholanadi."
+        },
+        "writing": {
+          "title": "Writing tekshiruvi",
+          "desc": "Task 1 va Task 2 inshongizni bir daqiqada baholaymiz: xatolar, tuzatishlar va yaxshilangan namuna."
+        },
+        "mocks": {
+          "title": "Reading & Listening",
+          "desc": "Taymerli testlar, avtomatik tekshiruv va har bir savol bo‘yicha tushuntirish."
+        },
+        "plan": {
+          "title": "Shaxsiy kunlik reja",
+          "desc": "Imtihon sanangiz va maqsadingizga qarab har kuni nima qilishni aniq aytib beramiz."
+        },
+        "vocab": {
+          "title": "Lug‘at mashqlari",
+          "desc": "IELTS uchun eng kerakli so‘zlar — intervalli takrorlash bilan esda qoladi."
+        },
+        "games": {
+          "title": "O‘yinlar",
+          "desc": "Qisqa, qiziqarli o‘yinlar orqali Speaking va lug‘atni har kuni mustahkamlang."
+        }
+      }
+    },
+    "ustoz": {
+      "eyebrow": "Ustoz AI",
+      "title": "Haqiqiy ustoz kabi gaplashadi",
+      "subtitle": "Ustoz sizni tinglaydi, savol beradi va xatolaringizni o‘zbek tilida tushuntiradi. Istalgan vaqtda, cheksiz sabr bilan.",
+      "points": [
+        {
+          "title": "Ovozli suhbat",
+          "desc": "Speaking’ni jonli mashq qiling — Ustoz imtihon oluvchi kabi savollar beradi."
+        },
+        {
+          "title": "O‘z tilingizda tushuntiradi",
+          "desc": "Murakkab grammatika va baholash mezonlarini o‘zbek yoki rus tilida sodda qilib tushuntiradi."
+        },
+        {
+          "title": "Sizni eslab qoladi",
+          "desc": "Zaif tomonlaringizni biladi va keyingi mashqlarni shunga qarab tanlaydi."
+        }
+      ],
+      "chat": {
+        "label": "Speaking · Part 1",
+        "q": "Do you prefer studying in the morning or in the evening?",
+        "a": "I prefer morning, because my mind is more fresh.",
+        "tip": "Yaxshi javob! “more fresh” o‘rniga “fresher” deng — bu bir bo‘g‘inli sifat. Endi sababini bitta misol bilan kengaytiring.",
+        "listening": "Tinglayapman…"
+      },
+      "cta": "Ustoz bilan gaplashish"
+    },
+    "steps": {
+      "title": "Qanday ishlaydi",
+      "items": [
+        {
+          "title": "Maqsadni belgilang",
+          "desc": "Target band, imtihon sanasi va Academic yoki General yo‘nalishini tanlang."
+        },
+        {
+          "title": "Har kuni mashq qiling",
+          "desc": "Reja sizga bugungi vazifalarni beradi: Speaking, Writing, test yoki lug‘at."
+        },
+        {
+          "title": "O‘sishni kuzating",
+          "desc": "Har bir mezon bo‘yicha batafsil tahlil va ball prognozi bilan qayerda turganingizni ko‘ring."
+        }
+      ]
+    },
+    "pricing": {
+      "title": "Oddiy va tushunarli tariflar",
+      "subtitle": "Bepul boshlang. Ko‘proq mashq kerak bo‘lganda Pro’ga o‘ting.",
+      "popular": "Eng ommabop",
+      "perMonth": "/ oy",
+      "free": {
+        "name": "Bepul",
+        "price": "0 so‘m",
+        "features": [
+          "Haftasiga 2 ta Writing tekshiruv",
+          "Haftasiga 1 ta Speaking mock",
+          "Ustoz AI’ga 25 ta xabar",
+          "Reading & Listening mashqlari"
+        ],
+        "cta": "Bepul boshlash"
+      },
+      "pro": {
+        "name": "Pro",
+        "price": "99 000 so‘m",
+        "features": [
+          "Haftasiga 30 ta Writing tekshiruv",
+          "Haftasiga 15 ta Speaking mock",
+          "Ustoz AI’ga 500 ta xabar",
+          "Shaxsiy kunlik reja va prognoz"
+        ],
+        "cta": "Pro’ni sinab ko‘rish",
+        "note": "Click va Payme orqali to‘lov tez orada"
+      }
+    },
+    "faq": {
+      "title": "Ko‘p so‘raladigan savollar",
+      "items": [
+        {
+          "q": "AI bahosi rasmiy IELTS baliga qanchalik yaqin?",
+          "a": "Baholash ochiq IELTS band deskriptorlari asosida qat’iy mezonlar bilan hisoblanadi. Bu AI taxmini, rasmiy ball emas, lekin qayerda turganingizni aniq ko‘rsatadi."
+        },
+        {
+          "q": "Sekin internetda ham ishlaydimi?",
+          "a": "Ha. Sahifalar yengil, audio esa faqat kerak bo‘lganda yuklanadi — mobil 3G’da ham qulay ishlaydi."
+        },
+        {
+          "q": "Qaysi tillarda foydalanish mumkin?",
+          "a": "Interfeys va Ustoz AI tushuntirishlari o‘zbek, rus va ingliz tillarida mavjud."
+        },
+        {
+          "q": "Academic va General Training ikkalasi ham bormi?",
+          "a": "Ha. Ro‘yxatdan o‘tishda yo‘nalishni tanlaysiz va mashqlar shunga moslashadi."
+        }
+      ]
+    },
+    "cta": {
+      "title": "Bugun boshlang — Ustoz sizni kutmoqda",
+      "subtitle": "Ro‘yxatdan o‘tish bir daqiqa oladi. Karta talab qilinmaydi.",
+      "button": "Bepul boshlash"
+    },
+    "footer": {
+      "tagline": "O‘zbekistonlik talabalar uchun AI IELTS platformasi.",
+      "product": "Platforma",
+      "language": "Til",
+      "rights": "Barcha huquqlar himoyalangan."
+    }
+  }
 }
