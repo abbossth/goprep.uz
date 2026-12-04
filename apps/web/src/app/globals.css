@@ -60,8 +60,8 @@
   --animate-beak: beak 0.28s ease-in-out infinite alternate;
   --animate-wave: wave 1.1s ease-in-out infinite;
   --animate-fade-up: fade-up 0.6s ease-out both;
-  --animate-shake: shake 0.32s linear infinite;
-  --animate-laugh: laugh 0.45s ease-in-out infinite;
+  --animate-shake: shake 0.7s ease-in-out infinite;
+  --animate-laugh: laugh 0.8s ease-in-out infinite;
   --animate-twinkle: twinkle 1.2s ease-in-out infinite;
   --animate-tear: tear 1.6s ease-in infinite;
   --animate-steam: steam 1.4s ease-out infinite;
@@ -76,10 +76,10 @@
       transform: translate(0, 0) rotate(0);
     }
     25% {
-      transform: translate(-1.6px, 0.4px) rotate(-1.5deg);
+      transform: translate(-1px, 0.3px) rotate(-1deg);
     }
     75% {
-      transform: translate(1.6px, -0.4px) rotate(1.5deg);
+      transform: translate(1px, -0.3px) rotate(1deg);
     }
   }
   @keyframes laugh {

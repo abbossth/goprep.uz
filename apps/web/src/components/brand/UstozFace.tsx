@@ -6,26 +6,30 @@ import type { OwlMood } from './UstozOwl';
 export type FaceMood = OwlMood | 'sleepy';
 
 /**
- * "Ustoz" as a minimal living screen-face: a dark rounded display wearing a small Chust doppi.
- * Only the face changes with the mood (eye shape, mouth, brows, glow colour, little symbols);
+ * "Ustoz" as a minimal living screen-face: a white rounded display wearing a small Chust doppi.
+ * Only the face changes with the mood (eye shape, mouth, brows, outline colour, little symbols);
  * everything animates with CSS transforms so it stays smooth on phones.
  */
 
+/** Outline (and soft shadow) colour per mood; the face itself stays white. */
 const COLORS: Record<FaceMood, string> = {
-  idle: '#7dd3fc',
-  talking: '#7dd3fc',
-  listening: '#a5f3fc',
-  thinking: '#c4b5fd',
-  happy: '#fcd34d',
-  laughing: '#fde047',
-  proud: '#86efac',
-  surprised: '#67e8f9',
-  sad: '#93c5fd',
-  annoyed: '#fdba74',
-  angry: '#f87171',
-  furious: '#ef4444',
+  idle: '#3b5bdb',
+  talking: '#3b5bdb',
+  listening: '#0ea5e9',
+  thinking: '#8b5cf6',
+  happy: '#f59e0b',
+  laughing: '#eab308',
+  proud: '#22c55e',
+  surprised: '#06b6d4',
+  sad: '#60a5fa',
+  annoyed: '#f97316',
+  angry: '#ef4444',
+  furious: '#dc2626',
   sleepy: '#94a3b8',
 };
+
+/** Eyes, brows and mouth are drawn in ink on the white face. */
+const INK = '#0f172a';
 
 interface EyePose {
   /** translate in viewBox units */
@@ -91,9 +95,9 @@ const MOUTH_PATHS: Record<Exclude<MouthKind, 'o' | 'grin'>, string> = {
   zigzag: 'M102 153 L109 148 L116 155 L123 148 L130 155 L138 149',
 };
 
-function ease(ms = 260): CSSProperties {
+function ease(ms = 420): CSSProperties {
   return {
-    transition: `transform ${ms}ms cubic-bezier(.3,1.3,.5,1), opacity ${ms}ms ease, fill 400ms ease, stroke 400ms ease`,
+    transition: `transform ${ms}ms cubic-bezier(.4,0,.2,1), opacity ${ms}ms ease, fill 500ms ease, stroke 500ms ease`,
     transformBox: 'fill-box',
     transformOrigin: 'center',
   };
@@ -150,16 +154,9 @@ export function UstozFace({
       <title>{title}</title>
       <defs>
         <radialGradient id="ustoz-face-screen" cx="50%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="#1e293b" />
-          <stop offset="100%" stopColor="#020617" />
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#eef2f7" />
         </radialGradient>
-        <filter id="ustoz-face-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="3.2" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
       {/* ground shadow */}
@@ -175,10 +172,9 @@ export function UstozFace({
           rx="58"
           fill="url(#ustoz-face-screen)"
           stroke={color}
-          strokeWidth="5"
-          style={{ ...ease(400), filter: `drop-shadow(0 0 18px ${color}66)` }}
+          strokeWidth="6"
+          style={{ ...ease(400), filter: `drop-shadow(0 8px 22px ${color}55)` }}
         />
-        <rect x="40" y="64" width="160" height="40" rx="20" fill="#ffffff" opacity="0.05" />
 
         {/* doppi: a black Chust cap with white pepper motifs, sitting on the top edge */}
         <g
@@ -204,7 +200,7 @@ export function UstozFace({
           </g>
         </g>
 
-        <g filter="url(#ustoz-face-glow)">
+        <g>
           {/* pill eyes */}
           {([-1, 1] as const).map((side) => (
             <g
@@ -221,7 +217,7 @@ export function UstozFace({
                   width="26"
                   height="34"
                   rx="13"
-                  style={{ fill: color, transition: 'fill 400ms ease' }}
+                  fill={INK}
                 />
               </g>
             </g>
@@ -234,7 +230,7 @@ export function UstozFace({
             strokeLinecap="round"
             style={{
               ...ease(),
-              stroke: color,
+              stroke: INK,
               opacity: arc ? 1 : 0,
               transform: `translate(${gx}px, ${gy}px)`,
             }}
@@ -255,7 +251,7 @@ export function UstozFace({
               strokeLinecap="round"
               style={{
                 ...ease(),
-                stroke: color,
+                stroke: INK,
                 opacity: brow?.o ?? 0,
                 transform: `translateY(${brow?.y ?? 6}px) rotate(${(brow?.r ?? 0) * side * -1}deg)`,
               }}
@@ -270,15 +266,13 @@ export function UstozFace({
               width="24"
               height={5 + level * 18}
               rx={Math.min(12, 2.5 + level * 9)}
-              style={{
-                fill: color,
-                transition: 'y 70ms linear, height 70ms linear, fill 400ms ease',
-              }}
+              fill={INK}
+              style={{ transition: 'y 90ms ease-out, height 90ms ease-out' }}
             />
           ) : mouth === 'o' ? (
-            <ellipse cx="120" cy="154" rx="8" ry="10" style={{ fill: color }} />
+            <ellipse cx="120" cy="154" rx="8" ry="10" fill={INK} />
           ) : mouth === 'grin' ? (
-            <path d="M102 146 Q120 172 138 146 Z" style={{ fill: color }} />
+            <path d="M102 146 Q120 172 138 146 Z" fill={INK} />
           ) : (
             <path
               d={MOUTH_PATHS[mouth]}
@@ -286,7 +280,7 @@ export function UstozFace({
               strokeWidth="6"
               strokeLinecap="round"
               strokeLinejoin="round"
-              style={{ stroke: color, transition: 'stroke 400ms ease' }}
+              stroke={INK}
             />
           )}
         </g>

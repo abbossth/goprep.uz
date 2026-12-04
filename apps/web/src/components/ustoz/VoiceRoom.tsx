@@ -55,13 +55,15 @@ const SPEECH_CUES: Array<{ pattern: RegExp; mood: UstozMood }> = [
   { pattern: /\b(bravo|zo['‘’]r|ajoyib|excellent|молодец|qoyil)/i, mood: 'proud' },
   { pattern: /\b(afsus|attang|eh+,)/i, mood: 'sad' },
 ];
-const REACTION_MS = 1600;
+const REACTION_MS = 2400;
+/** A new expression must hold this long before the next one may replace it. */
+const MOOD_DWELL_MS = 1700;
+const CALM_MOODS = new Set<FaceMood>(['idle', 'talking', 'listening']);
 const ESCALATE: Partial<Record<UstozMood, UstozMood>> = { annoyed: 'angry', angry: 'furious' };
 
 function cueFor(text: string): UstozMood | null {
   for (const cue of SPEECH_CUES) if (cue.pattern.test(text)) return cue.mood;
-  // An outburst ("?!" or "!!") pushes an irritated owl one step further for a moment.
-  return /\?!|!!|!\?/.test(text) ? 'angry' : null;
+  return null;
 }
 
 /** An "angry" cue escalates an already irritated owl, and only annoys a calm one. */
@@ -101,7 +103,7 @@ export function VoiceRoom({
   const [error, setError] = useState<string | null>(null);
   const [emotion, setEmotion] = useState<UstozMood>('neutral');
   const [reaction, setReaction] = useState<UstozMood | null>(null);
-  const [motion, setMotion] = useState({ t: 0 });
+  const [motion, setMotion] = useState({ t: 0, sway: 0, mouth: 0 });
   const [look, setLook] = useState({ x: 0, y: 0 });
   const reactionTimer = useRef<number | null>(null);
   const owlRef = useRef<HTMLDivElement>(null);
@@ -387,6 +389,8 @@ export function VoiceRoom({
     if (phase !== 'live') return;
     let frame = 0;
     let tick = 0;
+    let sway = 0;
+    let mouth = 0;
     const loop = () => {
       tick++;
       if (tick % 2 === 0) {
@@ -395,7 +399,10 @@ export function VoiceRoom({
         setLevels((prev) => ({ out: prev.out * 0.4 + out * 0.6, in: inLevelRef.current }));
         setSpeaking(Boolean(player?.isPlaying));
         setAudioBlocked(player ? !player.running : false);
-        setMotion({ t: performance.now() / 1000 });
+        // Slow followers of the voice level: the head drifts with the voice instead of jittering.
+        sway += (out - sway) * 0.06;
+        mouth += (out - mouth) * 0.35;
+        setMotion({ t: performance.now() / 1000, sway, mouth });
       }
       frame = requestAnimationFrame(loop);
     };
@@ -439,8 +446,8 @@ export function VoiceRoom({
     if (phase !== 'live') return;
     let id = 0;
     const wander = () => {
-      setLook({ x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 3.5 });
-      id = window.setTimeout(wander, 1800 + Math.random() * 2600);
+      setLook({ x: (Math.random() - 0.5) * 5, y: (Math.random() - 0.5) * 2.5 });
+      id = window.setTimeout(wander, 2600 + Math.random() * 3400);
     };
     wander();
     return () => window.clearTimeout(id);
@@ -603,32 +610,49 @@ export function VoiceRoom({
                   : userTalking
                     ? 'listening'
                     : 'idle'));
-  // A small squash-and-stretch whenever the expression changes.
-  const lastMoodRef = useRef(owlMood);
+  // Expressions hold for a moment instead of flickering with every word; touches and
+  // phase changes still show at once.
+  const [faceMood, setFaceMood] = useState<FaceMood>(owlMood);
+  const faceChangedAt = useRef(0);
+  const immediateMood = touchMood !== null || phase !== 'live';
   useEffect(() => {
-    if (lastMoodRef.current === owlMood) return;
-    lastMoodRef.current = owlMood;
+    if (owlMood === faceMood) return;
+    const calmSwap = CALM_MOODS.has(owlMood) && CALM_MOODS.has(faceMood);
+    const wait =
+      immediateMood || calmSwap
+        ? 0
+        : Math.max(180, MOOD_DWELL_MS - (Date.now() - faceChangedAt.current));
+    const id = window.setTimeout(() => {
+      setFaceMood(owlMood);
+      faceChangedAt.current = Date.now();
+    }, wait);
+    return () => window.clearTimeout(id);
+  }, [owlMood, faceMood, immediateMood]);
+
+  // A soft settle when the expression really changes (not between idle, talking and listening).
+  const lastMoodRef = useRef(faceMood);
+  useEffect(() => {
+    const previous = lastMoodRef.current;
+    lastMoodRef.current = faceMood;
+    if (previous === faceMood || (CALM_MOODS.has(previous) && CALM_MOODS.has(faceMood))) return;
     owlRef.current?.animate(
       [
         { transform: 'scale(1, 1)' },
-        { transform: 'scale(1.06, 0.94) translateY(4px)' },
-        { transform: 'scale(0.97, 1.05) translateY(-8px)' },
+        { transform: 'scale(1.025, 0.975) translateY(2px)' },
         { transform: 'scale(1, 1)' },
       ],
-      { duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)' },
+      { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)' },
     );
-  }, [owlMood]);
+  }, [faceMood]);
 
   const clock = motion.t;
-  const headBob = speaking ? -levels.out * 8 : Math.sin(clock * 1.7) * 1.6;
-  const headTilt = speaking
-    ? Math.sin(clock * 5.2) * (2 + levels.out * 6)
-    : userTalking
-      ? -6
-      : displayEmotion === 'thinking'
-        ? 6
-        : 0;
-  const headScale = 1 + (speaking ? levels.out * 0.04 : Math.sin(clock * 1.7) * 0.01);
+  // Calm, breathing motion: a slow sway that grows a little with the voice.
+  const sway = motion.sway;
+  const headBob = Math.sin(clock * 1.1) * 1.8 - sway * 4;
+  const headTilt =
+    Math.sin(clock * 0.7) * (1.2 + sway * 3) +
+    (userTalking ? -4 : faceMood === 'thinking' ? 5 : faceMood === 'sleepy' ? -3 : 0);
+  const headScale = 1 + Math.sin(clock * 1.1) * 0.006 + sway * 0.015;
   const followPointer = pointerLook && Date.now() - pointerLook.at < 2500 ? pointerLook : null;
   const gaze =
     followPointer ??
@@ -729,11 +753,11 @@ export function VoiceRoom({
           <div
             aria-hidden
             className={cn(
-              'absolute inset-6 rounded-full blur-2xl transition-transform duration-150',
+              'absolute inset-6 rounded-full blur-2xl transition-transform duration-500 ease-out',
               light ? 'bg-white/60' : 'bg-white/25',
             )}
             style={{
-              transform: `scale(${1 + Math.min(0.45, (userTalking ? levels.in : levels.out) * 2.2)})`,
+              transform: `scale(${1 + Math.min(0.3, userTalking ? levels.in * 1.5 : motion.sway * 1.8)})`,
             }}
           />
           <div
@@ -741,7 +765,7 @@ export function VoiceRoom({
             style={{
               transform: `translateY(${headBob.toFixed(2)}px) rotate(${headTilt.toFixed(2)}deg) scale(${headScale.toFixed(3)})`,
               transformOrigin: '50% 90%',
-              transition: 'transform 110ms linear',
+              transition: 'transform 250ms ease-out',
             }}
           >
             <div
@@ -765,8 +789,8 @@ export function VoiceRoom({
               style={{ transformOrigin: '50% 95%', WebkitTouchCallout: 'none' }}
             >
               <UstozFace
-                mood={owlMood}
-                mouthOpen={phase === 'live' && speaking ? levels.out : undefined}
+                mood={faceMood}
+                mouthOpen={phase === 'live' && speaking ? motion.mouth : undefined}
                 look={gaze}
                 size={280}
                 className={cn(
@@ -778,15 +802,15 @@ export function VoiceRoom({
           </div>
         </div>
 
-        {phase === 'live' && displayEmotion !== 'neutral' ? (
+        {phase === 'live' && !CALM_MOODS.has(faceMood) ? (
           <span
-            key={displayEmotion}
+            key={faceMood}
             className={cn(
               'animate-fade-up mt-3 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider',
               light ? 'bg-black/10' : 'bg-white/15',
             )}
           >
-            {t(`moods.${displayEmotion}`)}
+            {t(`moods.${faceMood}`)}
           </span>
         ) : null}
 
