@@ -172,7 +172,7 @@ describe('AiService', () => {
 
   it('locks voice, prompt and mood tool into the Live token', async () => {
     const authCreate = vi.fn().mockResolvedValue({ name: 'auth_tokens/voice' });
-    const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'secret' }), undefined, {
+    const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key-7f3a9c' }), undefined, {
       interactions: { create: vi.fn() },
       authTokens: { create: authCreate },
     });
@@ -198,7 +198,7 @@ describe('AiService', () => {
     expect(live.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Algenib');
     expect(live.tools[0]!.functionDeclarations[0]!.name).toBe('set_mood');
     expect(live.systemInstruction.parts[0]!.text).toContain('no swear words');
-    expect(JSON.stringify(sent)).not.toContain('secret');
+    expect(JSON.stringify(sent)).not.toContain('test-key-7f3a9c');
   });
 
   it('aborts a timed-out request and falls back without retrying the slow model', async () => {
