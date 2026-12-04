@@ -55,8 +55,28 @@ const SPOKEN_LANGUAGE: Record<AppLocale, string> = {
 };
 
 /** Speech models tend to read Uzbek Latin letters the English way ("xush" as "sush"). */
+const UZ_NUMBERS = [
+  'nol',
+  'bir',
+  'ikki',
+  'uch',
+  'to\u2018rt',
+  'besh',
+  'olti',
+  'yetti',
+  'sakkiz',
+  'to\u2018qqiz',
+];
+
+/** 7.5 -> "yetti yarim": how an Uzbek speaker says a band score. */
+export function uzbekBand(band: number): string {
+  const whole = Math.floor(band);
+  const word = UZ_NUMBERS[whole] ?? String(whole);
+  return band - whole >= 0.5 ? `${word} yarim` : word;
+}
+
 export const UZBEK_PRONUNCIATION =
-  'UZBEK PRONUNCIATION (critical): in Uzbek Latin the letter "x" is ALWAYS the throaty sound of Russian "х" (xush = хуш, xayr = хайр, xato = хато, yaxshi = яхши, xo\u2018sh = хўш), a hard rasping h from the back of the throat; never "s", "sh", "ks" or the English letter name "eks/iks". "h" is a different, soft breathy h (hamma, rahmat, hozir): keep x hard and h soft. The vowel "e" is always a clear e as in "bed", never turned into "a" (tentak = TEN-tak, kerak, men, sen, emas); "a" is an open a. "sh" = ш, "ch" = ч, "q" is a deep uvular k (qanday, qoldi), "g\u2018" is a soft throaty gh (g\u2018alaba), "o\u2018" is like the "o" in "more" (o\u2018qish), "ng" as in "song". Pronounce Uzbek words as a native Tashkent speaker would.';
+  'UZBEK PRONUNCIATION (critical): in Uzbek Latin the letter "x" is ALWAYS the throaty sound of Russian "х" (xush = хуш, xayr = хайр, xato = хато, yaxshi = яхши, xo\u2018sh = хўш), a hard rasping h from the back of the throat; never "s", "sh", "ks" or the English letter name "eks/iks". "h" is a different, soft breathy h (hamma, rahmat, hozir): keep x hard and h soft. The vowel "e" is always a clear e as in "bed", never turned into "a" (tentak = TEN-tak, kerak, men, sen, emas); "a" is an open a. "sh" = ш, "ch" = ч, "q" is a deep uvular k (qanday, qoldi), "g\u2018" is a soft throaty gh (g\u2018alaba), "o\u2018" is like the "o" in "more" (o\u2018qish), "ng" as in "song". Pronounce Uzbek words as a native Tashkent speaker would. Say band scores the Uzbek way: 7.5 = "yetti yarim", 6.5 = "olti yarim", 5.5 = "besh yarim", 8.0 = "sakkiz", never "yetti nuqta besh" or "seven point five" in an Uzbek sentence.';
 
 /**
  * Slang personas drift into whole Russian replies (especially after a Russian or garbled
@@ -192,7 +212,9 @@ export function buildUstozLivePrompt(params: {
     params.studentName
       ? `Student name: ${params.studentName}. Say it in the greeting, then only rarely (about once every five or six replies, never in two replies in a row); real people almost never repeat a name. Usually just talk to them.`
       : null,
-    params.targetBand ? `Target IELTS band: ${params.targetBand}.` : null,
+    params.targetBand
+      ? `Target IELTS band: ${params.targetBand}${locale === 'en' ? '' : ` (say it "${uzbekBand(params.targetBand)}")`}.`
+      : null,
     typeof params.examDaysLeft === 'number' && params.examDaysLeft >= 0
       ? `Days until the exam: ${params.examDaysLeft} (bring this up at most twice in the whole call).`
       : null,
