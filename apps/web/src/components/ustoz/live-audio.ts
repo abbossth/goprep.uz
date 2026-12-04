@@ -347,6 +347,12 @@ export class PcmPlayer {
     this.nextTime = 0;
   }
 
+  /** Delays the start of the next reply by `ms` (Ustoz finishes what he is doing first). */
+  holdStart(ms: number): void {
+    if (this.closed || this.isPlaying || ms <= 0) return;
+    this.nextTime = this.ctx.currentTime + ms / 1000;
+  }
+
   get isPlaying(): boolean {
     return this.nextTime > this.ctx.currentTime;
   }

@@ -23,7 +23,7 @@ import {
   type PcmPlayer,
   type PrimedVoiceAudio,
 } from './live-audio';
-import { playQuirkSound, pokeSound, useQuirkSounds } from './quirk-sounds';
+import { playQuirkSound, useQuirkSounds } from './quirk-sounds';
 
 interface VoiceSession {
   sessionId: string;
@@ -126,6 +126,9 @@ export function VoiceRoom({
   const owlRef = useRef<HTMLDivElement>(null);
   const [touchMood, setTouchMood] = useState<FaceMood | null>(null);
   const [sleepy, setSleepy] = useState(false);
+  /** Set once Ustoz has said he is bored and dozed off; the student's voice wakes him. */
+  const dozingRef = useRef(false);
+  const wrapUpRef = useRef<() => number>(() => 0);
   const [pointerLook, setPointerLook] = useState<{ x: number; y: number; at: number } | null>(null);
   const touchTimer = useRef<number | null>(null);
   const holdTimer = useRef<number | null>(null);
@@ -240,7 +243,11 @@ export function VoiceRoom({
         openRoleRef.current = null;
       }
       for (const part of content?.modelTurn?.parts ?? []) {
-        if (part.inlineData?.data) playerRef.current?.enqueue(part.inlineData.data);
+        if (!part.inlineData?.data) continue;
+        const player = playerRef.current;
+        // A new reply: let the current habit (a bubble, a burp, a note) end naturally first.
+        if (player && !player.isPlaying) player.holdStart(Math.min(1000, wrapUpRef.current()));
+        player?.enqueue(part.inlineData.data);
       }
       if (content?.inputTranscription?.text) appendTurn('user', content.inputTranscription.text);
       if (content?.outputTranscription?.text)
@@ -562,6 +569,7 @@ export function VoiceRoom({
 
   function wake() {
     lastActivityRef.current = Date.now();
+    dozingRef.current = false;
     setSleepy(false);
   }
 
@@ -594,7 +602,7 @@ export function VoiceRoom({
     const next: FaceMood =
       count >= 5 ? 'furious' : count >= 3 ? 'angry' : count === 2 ? 'annoyed' : 'surprised';
     flashMood(next, count >= 3 ? 2400 : 1100);
-    playQuirkSound(playerRef.current?.context, pokeSound(count));
+    playQuirkSound(playerRef.current?.context, 'boing');
     owlRef.current?.animate(
       [
         { transform: 'scale(1, 1)' },
@@ -674,12 +682,32 @@ export function VoiceRoom({
   useEffect(() => {
     if (!speaking && !userTalking) return;
     lastActivityRef.current = Date.now();
+    // His own "I'm bored" line does not wake him; the student does.
+    if (speaking && dozingRef.current) return;
+    dozingRef.current = false;
     setSleepy(false);
   }, [speaking, userTalking]);
   useEffect(() => {
     if (phase !== 'live') return;
     const id = window.setInterval(() => {
-      if (Date.now() - lastActivityRef.current > IDLE_SLEEP_MS) setSleepy(true);
+      if (dozingRef.current || Date.now() - lastActivityRef.current <= IDLE_SLEEP_MS) return;
+      if (playerRef.current?.isPlaying) return;
+      dozingRef.current = true;
+      setSleepy(true);
+      // He yawns and says he is bored in his own voice, and wakes up startled next time.
+      sessionRef.current?.sendClientContent({
+        turns: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: '(The student has been silent for a while. Yawn audibly and say in one very short line, in character, that you are bored, then doze off. The next time the student speaks, first act startled as if they woke you up and deny that you were sleeping, in a few words, then answer them.)',
+              },
+            ],
+          },
+        ],
+        turnComplete: true,
+      });
     }, 2000);
     return () => window.clearInterval(id);
   }, [phase]);
@@ -739,14 +767,12 @@ export function VoiceRoom({
   }, [faceMood]);
 
   // Idle habits (gum, bubble, burp) only while Ustoz is calm and nobody is talking.
-  // Rude personas chew, pop and burp all through the call (even while the student talks);
-  // the others only now and then when everything is calm.
+  // Every character keeps busy while the student talks, in its own way: rude ones chew, pop,
+  // burp and yawn; the examiner takes notes; the others chew gum now and then.
   const rude = persona === 'hot_tempered' || persona === 'uncensored';
-  const quirk = useFaceQuirks(
-    phase === 'live' &&
-      !speaking &&
-      touchMood === null &&
-      (rude || (!userTalking && CALM_MOODS.has(faceMood))),
+  const quirkSet = rude ? 'rude' : persona === 'strict_examiner' ? 'examiner' : 'calm';
+  const { quirk, wrapUp } = useFaceQuirks(
+    phase === 'live' && !speaking && touchMood === null && !sleepy,
     () =>
       owlRef.current?.animate(
         [
@@ -756,8 +782,11 @@ export function VoiceRoom({
         ],
         { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)' },
       ),
-    rude ? { firstMs: [3000, 6000], everyMs: [7000, 14000] } : undefined,
+    rude
+      ? { firstMs: [3000, 6000], everyMs: [7000, 14000], set: quirkSet }
+      : { firstMs: [5000, 9000], everyMs: [10000, 18000], set: quirkSet },
   );
+  wrapUpRef.current = wrapUp;
   useQuirkSounds(quirk, () => playerRef.current?.context);
 
   const clock = motion.t;

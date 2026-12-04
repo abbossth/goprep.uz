@@ -274,15 +274,15 @@
     },
     "face": {
       "label": "Ustoz: bosing, bosib turing yoki qitiqlang",
-      "hover": "Gaplashamizmi?",
+      "hover": "Qani, gaplashamiz!",
       "poke1": "Ha? Nima gap?",
       "poke2": "Hoy, qitiqlama-da!",
       "poke3": "Bo‘ldi, jahlim chiqyapti!",
       "poke5": "BO‘LDI DEDIM!",
-      "tickle": "Ha-ha-ha! Qo‘y, qitiqlama!",
+      "tickle": "Ha-ha-ha! Qitiqlama!",
       "hold": "Mmm… yoqimli",
-      "wake": "A? Uxlamayotgandim!",
-      "sleep": "Zzz… zerikdim"
+      "wake": "A? Men uxlamadim!",
+      "sleep": "Eh… zerikdim"
     }
   },
   "admin": {

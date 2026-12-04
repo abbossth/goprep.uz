@@ -6,7 +6,7 @@ import type { OwlMood } from './UstozOwl';
 export type FaceMood = OwlMood | 'sleepy' | 'crying' | 'smug';
 
 /** Little idle habits: chewing gum, blowing a bubble, the pop, and a burp. */
-export type FaceQuirk = 'chew' | 'bubble' | 'pop' | 'stuck' | 'burp';
+export type FaceQuirk = 'chew' | 'bubble' | 'pop' | 'stuck' | 'burp' | 'yawn' | 'note';
 
 const QUIRK_EYES: Record<
   FaceQuirk,
@@ -16,6 +16,8 @@ const QUIRK_EYES: Record<
   bubble: { x: 3, y: 5, r: 0, sx: 0.95, sy: 0.95 },
   pop: { x: 0, y: 2, r: 0, sx: 1.1, sy: 0.12 },
   stuck: { x: 0, y: 1, r: 0, sx: 1.12, sy: 1.15 },
+  yawn: { x: 0, y: 3, r: 0, sx: 1.15, sy: 0.12 },
+  note: { x: 4, y: 8, r: 0, sx: 1, sy: 0.75 },
   burp: { x: 0, y: 3, r: 0, sx: 1.05, sy: 0.5 },
 };
 
@@ -584,6 +586,15 @@ function QuirkMouth({ quirk }: { quirk: FaceQuirk }) {
   if (quirk === 'stuck') {
     return <ellipse cx="120" cy="153" rx="6" ry="3.5" fill={INK} />;
   }
+  if (quirk === 'yawn') {
+    // Opens slowly into a big tall yawn, holds, and closes.
+    return <ellipse cx="120" cy="156" rx="11" ry="14" fill={INK} className="animate-yawn" />;
+  }
+  if (quirk === 'note') {
+    return (
+      <path d="M112 152 L128 152" fill="none" strokeWidth="6" strokeLinecap="round" stroke={INK} />
+    );
+  }
   // bubble and pop: lips pursed around the gum
   return <ellipse cx="120" cy="152" rx="5" ry="4" fill={INK} />;
 }
@@ -671,6 +682,50 @@ function QuirkEffects({ quirk }: { quirk: FaceQuirk }) {
         <ellipse cx="104" cy="150" rx="6" ry="3" fill="#fff" opacity="0.55" />
         <path d="M110 172 q2 10 -1 16" stroke={GUM_EDGE} strokeWidth="2" fill="none" />
       </g>
+    );
+  }
+  if (quirk === 'note') {
+    // A little notepad and a pencil scribbling notes about your answer.
+    return (
+      <g aria-hidden="true">
+        <g transform="rotate(-8 178 196)">
+          <rect
+            x="152"
+            y="176"
+            width="48"
+            height="38"
+            rx="5"
+            fill="#fef9c3"
+            stroke="#eab308"
+            strokeWidth="2"
+          />
+          <path
+            d="M160 188 h30 M160 197 h24 M160 206 h28"
+            stroke="#cbd5e1"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </g>
+        <g className="animate-scribble">
+          <path
+            d="M176 196 l26 -30 l7 6 l-26 30 z"
+            fill="#f59e0b"
+            stroke="#b45309"
+            strokeWidth="1.5"
+          />
+          <path d="M176 196 l-3 9 l9 -3 z" fill="#0f172a" />
+        </g>
+      </g>
+    );
+  }
+  if (quirk === 'yawn') {
+    return (
+      <path
+        d="M70 128 q-5 8 0 11 q5 -3 0 -11 z"
+        fill="#93c5fd"
+        className="animate-tear"
+        aria-hidden="true"
+      />
     );
   }
   if (quirk === 'burp') {

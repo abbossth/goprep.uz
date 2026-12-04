@@ -1,17 +1,29 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { cn } from '@goprep/ui';
 import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
 import { useFaceQuirks } from './useFaceQuirks';
-import { playQuirkSound, pokeSound, useQuirkSounds } from './quirk-sounds';
+import { useQuirkSounds } from './quirk-sounds';
 
 const POKE_WINDOW_MS = 3000;
 const SLEEP_AFTER_MS = 25_000;
 const HEATED = new Set<FaceMood>(['annoyed', 'angry', 'furious']);
 
-type Line = 'hover' | 'poke1' | 'poke2' | 'poke3' | 'poke5' | 'tickle' | 'hold' | 'wake' | 'sleep';
+const LINES = [
+  'hover',
+  'poke1',
+  'poke2',
+  'poke3',
+  'poke5',
+  'tickle',
+  'hold',
+  'wake',
+  'sleep',
+] as const;
+type Line = (typeof LINES)[number];
+const HOVER_VOICE_EVERY_MS = 20_000;
 
 /**
  * The Ustoz face on the page, alive under the cursor: the eyes follow the pointer, hovering
@@ -30,6 +42,13 @@ export function InteractiveUstoz({
   className?: string;
 }) {
   const t = useTranslations('tutor.face');
+  const locale = useLocale();
+  const voiceLocale = locale === 'ru' || locale === 'en' ? locale : 'uz';
+  // Recorded lines in Ustoz's voice (Gemini TTS, best of several takes), one per bubble.
+  const clipsRef = useRef<Partial<Record<Line, HTMLAudioElement>>>({});
+  const playingRef = useRef<HTMLAudioElement | null>(null);
+  const interactedRef = useRef(false);
+  const lastHoverVoiceRef = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const faceRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<AudioContext | null>(null);
@@ -51,12 +70,31 @@ export function InteractiveUstoz({
     lastX: 0,
   });
 
-  const say = useCallback((next: Line, ms = 1800) => {
-    window.clearTimeout(lineTimer.current);
-    setLine(next);
-    setLineKey((k) => k + 1);
-    lineTimer.current = window.setTimeout(() => setLine(null), ms);
+  const voice = useCallback((line: Line) => {
+    // Browsers only allow sound after the visitor has interacted with the page.
+    if (!interactedRef.current) return;
+    if (line === 'hover') {
+      if (Date.now() - lastHoverVoiceRef.current < HOVER_VOICE_EVERY_MS) return;
+      lastHoverVoiceRef.current = Date.now();
+    }
+    const clip = clipsRef.current[line];
+    if (!clip) return;
+    if (playingRef.current && playingRef.current !== clip) playingRef.current.pause();
+    clip.currentTime = 0;
+    playingRef.current = clip;
+    void clip.play().catch(() => undefined);
   }, []);
+
+  const say = useCallback(
+    (next: Line, ms = 1800) => {
+      voice(next);
+      window.clearTimeout(lineTimer.current);
+      setLine(next);
+      setLineKey((k) => k + 1);
+      lineTimer.current = window.setTimeout(() => setLine(null), ms);
+    },
+    [voice],
+  );
 
   const flashMood = useCallback((next: FaceMood, ms: number) => {
     window.clearTimeout(flashTimer.current);
@@ -80,8 +118,30 @@ export function InteractiveUstoz({
     if (Ctor) ctxRef.current = new Ctor();
     return ctxRef.current;
   }, []);
+  // The first click or key press anywhere on the page unlocks sound and preloads the lines.
+  useEffect(() => {
+    const unlock = () => {
+      if (interactedRef.current) return;
+      interactedRef.current = true;
+      ensureAudio();
+      for (const line of LINES) {
+        const clip = new Audio(`/audio/ustoz/${voiceLocale}/${line}.m4a`);
+        clip.preload = 'auto';
+        clip.volume = 0.9;
+        clipsRef.current[line] = clip;
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { capture: true });
+    window.addEventListener('keydown', unlock, { capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock, { capture: true });
+      window.removeEventListener('keydown', unlock, { capture: true });
+    };
+  }, [ensureAudio, voiceLocale]);
+
   useEffect(
     () => () => {
+      playingRef.current?.pause();
       void ctxRef.current?.close().catch(() => undefined);
       window.clearTimeout(flashTimer.current);
       window.clearTimeout(lineTimer.current);
@@ -130,7 +190,6 @@ export function InteractiveUstoz({
           w.turns = [];
           flashMood('laughing', 1800);
           say('tickle');
-          playQuirkSound(ctxRef.current, 'giggle');
           bounce(
             [
               { transform: 'rotate(0)' },
@@ -168,7 +227,6 @@ export function InteractiveUstoz({
       count >= 5 ? 'furious' : count >= 3 ? 'angry' : count === 2 ? 'annoyed' : 'surprised';
     flashMood(next, count >= 3 ? 2400 : 1100);
     say(count >= 5 ? 'poke5' : count >= 3 ? 'poke3' : count === 2 ? 'poke2' : 'poke1');
-    playQuirkSound(ctxRef.current, pokeSound(count));
     bounce([
       { transform: 'scale(1, 1)' },
       { transform: 'scale(1.08, 0.9) translateY(8px)' },
@@ -186,7 +244,6 @@ export function InteractiveUstoz({
       heldRef.current = true;
       setFlash('laughing');
       say('hold', 2200);
-      playQuirkSound(ctxRef.current, 'hum');
     }, 550);
   }
 
@@ -217,7 +274,7 @@ export function InteractiveUstoz({
         : 'happy'
       : mood;
   const face = flash ?? restingMood;
-  const quirk = useFaceQuirks(!flash && !hover && !sleeping, undefined, {
+  const { quirk } = useFaceQuirks(!flash && !hover && !sleeping, undefined, {
     firstMs: [4000, 7000],
   });
   useQuirkSounds(quirk, () => ctxRef.current);
