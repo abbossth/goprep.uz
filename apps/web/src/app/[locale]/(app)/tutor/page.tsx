@@ -9,6 +9,11 @@ import { TUTOR_PERSONAS, type TutorPersona } from '@goprep/shared';
 import { Badge, buttonClass, cn } from '@goprep/ui';
 import { UstozOwl, type OwlMood } from '@/components/brand/UstozOwl';
 import { apiFetch } from '@/lib/api-client';
+import {
+  isVoiceSupported,
+  primeVoiceAudio,
+  type PrimedVoiceAudio,
+} from '@/components/ustoz/live-audio';
 
 const VoiceRoom = dynamic(() => import('@/components/ustoz/VoiceRoom').then((m) => m.VoiceRoom), {
   ssr: false,
@@ -59,6 +64,7 @@ export default function TutorPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const primedRef = useRef<PrimedVoiceAudio | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -92,6 +98,23 @@ export default function TutorPage() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
+
+  /** Must run synchronously in the tap: iOS only allows audio and the mic to start there. */
+  function openVoiceRoom() {
+    primedRef.current?.dispose();
+    try {
+      primedRef.current = isVoiceSupported() ? primeVoiceAudio() : null;
+    } catch {
+      primedRef.current = null;
+    }
+    setVoiceOpen(true);
+  }
+
+  function closeVoiceRoom() {
+    primedRef.current?.dispose();
+    primedRef.current = null;
+    setVoiceOpen(false);
+  }
 
   async function createConversation(): Promise<string> {
     const created = await apiFetch<{ conversation: TutorConv }>('/tutor/conversations', {
@@ -248,11 +271,7 @@ export default function TutorPage() {
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setVoiceOpen(true)}
-                className={buttonClass('accent', 'lg')}
-              >
+              <button type="button" onClick={openVoiceRoom} className={buttonClass('accent', 'lg')}>
                 <Mic className="h-5 w-5" />
                 {t('voiceStart')}
               </button>
@@ -422,7 +441,7 @@ export default function TutorPage() {
             />
             <button
               type="button"
-              onClick={() => setVoiceOpen(true)}
+              onClick={openVoiceRoom}
               aria-label={t('voiceStart')}
               title={t('voiceStart')}
               className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-2xl bg-accent-400 text-ink-900 transition-colors hover:bg-accent-300"
@@ -445,12 +464,13 @@ export default function TutorPage() {
         <VoiceRoom
           persona={persona}
           locale={locale}
+          primed={primedRef.current}
           onClose={() => {
-            setVoiceOpen(false);
+            closeVoiceRoom();
             void loadConversations(activeId ?? undefined);
           }}
           onOpenTranscript={(conversationId) => {
-            setVoiceOpen(false);
+            closeVoiceRoom();
             void loadConversations(conversationId);
           }}
         />

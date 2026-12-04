@@ -1,3 +1,4 @@
+import { useId, type CSSProperties } from 'react';
 import { cn } from '@goprep/ui';
 
 export type OwlMood =
@@ -63,6 +64,33 @@ function paletteFor(mood: OwlMood): keyof typeof PALETTES {
   return 'blue';
 }
 
+/** Colour changes fade instead of snapping when the mood flips. */
+function tint(color: string): CSSProperties {
+  return { fill: color, transition: 'fill 450ms ease' };
+}
+
+type Brow = { l: string; r: string; w: number; o: number };
+/** Every brow is one quadratic curve so CSS can morph between moods. */
+const FLAT_BROW: Brow = { l: 'M37 49 Q45 49 53 49', r: 'M83 49 Q75 49 67 49', w: 3, o: 0 };
+const BROWS: Partial<Record<OwlMood, Brow>> = {
+  happy: { l: 'M37 47 Q45 42 53 47', r: 'M83 47 Q75 42 67 47', w: 3, o: 0.85 },
+  proud: { l: 'M37 46 Q45 41 53 46', r: 'M83 46 Q75 41 67 46', w: 3, o: 0.85 },
+  laughing: { l: 'M36 46 Q45 40 54 46', r: 'M84 46 Q75 40 66 46', w: 3, o: 1 },
+  surprised: { l: 'M36 46 Q45 38 54 46', r: 'M84 46 Q75 38 66 46', w: 3, o: 1 },
+  sad: { l: 'M35 52 Q44 50 53 46', r: 'M85 52 Q76 50 67 46', w: 3.2, o: 1 },
+  annoyed: { l: 'M36 50 Q45 50 54 52', r: 'M84 48 Q75 49 66 51', w: 3.2, o: 1 },
+  angry: { l: 'M33 53 Q45 56 56 62', r: 'M87 53 Q75 56 64 62', w: 4, o: 1 },
+  furious: { l: 'M33 52 Q45 55 56 62', r: 'M87 52 Q75 55 64 62', w: 5, o: 1 },
+  thinking: { l: 'M37 50 Q45 50 53 50', r: 'M83 47 Q75 42 67 48', w: 3, o: 1 },
+};
+
+function morph(d: string): CSSProperties {
+  return {
+    d: `path('${d}')`,
+    transition: 'd 260ms ease, stroke-width 260ms ease, opacity 260ms ease',
+  } as CSSProperties;
+}
+
 /** Five-point star centred on (cx, cy), used for the laughing "star eyes". */
 function starPath(cx: number, cy: number, r: number): string {
   const points: string[] = [];
@@ -91,6 +119,7 @@ export function UstozOwl({
   size = 120,
   mood = 'idle',
   mouthOpen,
+  look,
   className,
   title = 'Ustoz AI',
 }: {
@@ -98,13 +127,17 @@ export function UstozOwl({
   mood?: OwlMood;
   /** 0–1 audio level; overrides the looping beak animation of the `talking` mood. */
   mouthOpen?: number;
+  /** Extra gaze offset in viewBox units (eyes drift, glance at the speaker). */
+  look?: { x: number; y: number };
   className?: string;
   title?: string;
 }) {
   const paletteKey = paletteFor(mood);
   const p = PALETTES[paletteKey];
-  const bodyId = `owl-body-${paletteKey}`;
-  const bellyId = `owl-belly-${paletteKey}`;
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const bodyId = `owl-body-${uid}`;
+  const bellyId = `owl-belly-${uid}`;
+  const brow = BROWS[mood] ?? FLAT_BROW;
 
   const angry = mood === 'angry' || mood === 'furious';
   const smiling = mood === 'happy' || mood === 'proud';
@@ -121,6 +154,7 @@ export function UstozOwl({
         : mood === 'annoyed'
           ? { x: 3, y: 0 }
           : { x: 0, y: 0 };
+  const gaze = { x: pupilShift.x + (look?.x ?? 0), y: pupilShift.y + (look?.y ?? 0) };
   const pupilR = mood === 'surprised' ? 6.5 : angry ? 7.5 : 8.5;
 
   const wholeBodyAnimation =
@@ -138,12 +172,21 @@ export function UstozOwl({
       <title>{title}</title>
       <defs>
         <linearGradient id={bodyId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={p.top} />
-          <stop offset="100%" stopColor={p.bottom} />
+          <stop offset="0%" style={{ stopColor: p.top, transition: 'stop-color 450ms ease' }} />
+          <stop
+            offset="100%"
+            style={{ stopColor: p.bottom, transition: 'stop-color 450ms ease' }}
+          />
         </linearGradient>
         <linearGradient id={bellyId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={p.bellyTop} />
-          <stop offset="100%" stopColor={p.bellyBottom} />
+          <stop
+            offset="0%"
+            style={{ stopColor: p.bellyTop, transition: 'stop-color 450ms ease' }}
+          />
+          <stop
+            offset="100%"
+            style={{ stopColor: p.bellyBottom, transition: 'stop-color 450ms ease' }}
+          />
         </linearGradient>
       </defs>
 
@@ -156,7 +199,7 @@ export function UstozOwl({
       >
         {/* furious: ruffled feathers poke out from behind the body */}
         {mood === 'furious' ? (
-          <g fill={p.wing}>
+          <g style={tint(p.wing)}>
             <path d="M25 50 L12 52 L21 59 L8 64 L20 70 L9 77 L21 82 L12 90 L25 92 Z" />
             <path d="M95 50 L108 52 L99 59 L112 64 L100 70 L111 77 L99 82 L108 90 L95 92 Z" />
             <path d="M40 104 L36 113 L47 108 Z M80 104 L84 113 L73 108 Z" />
@@ -164,8 +207,8 @@ export function UstozOwl({
         ) : null}
 
         {/* ear tufts peeking out under the doppi */}
-        <path d="M22 50 L25 27 L42 41 Z" fill={p.bottom} />
-        <path d="M98 50 L95 27 L78 41 Z" fill={p.bottom} />
+        <path d="M22 50 L25 27 L42 41 Z" style={tint(p.bottom)} />
+        <path d="M98 50 L95 27 L78 41 Z" style={tint(p.bottom)} />
 
         {/* body */}
         <ellipse cx="60" cy="72" rx="40" ry="39" fill={`url(#${bodyId})`} />
@@ -173,13 +216,13 @@ export function UstozOwl({
         {/* wings: raised when laughing or furious */}
         {mood === 'laughing' || mood === 'furious' ? (
           <>
-            <path d="M22 66 Q6 60 8 44 Q20 52 28 62 Z" fill={p.wing} />
-            <path d="M98 66 Q114 60 112 44 Q100 52 92 62 Z" fill={p.wing} />
+            <path d="M22 66 Q6 60 8 44 Q20 52 28 62 Z" style={tint(p.wing)} />
+            <path d="M98 66 Q114 60 112 44 Q100 52 92 62 Z" style={tint(p.wing)} />
           </>
         ) : (
           <>
-            <path d="M21 70 Q14 88 28 101 Q31 86 27 72 Z" fill={p.wing} />
-            <path d="M99 70 Q106 88 92 101 Q89 86 93 72 Z" fill={p.wing} />
+            <path d="M21 70 Q14 88 28 101 Q31 86 27 72 Z" style={tint(p.wing)} />
+            <path d="M99 70 Q106 88 92 101 Q89 86 93 72 Z" style={tint(p.wing)} />
           </>
         )}
 
@@ -194,8 +237,8 @@ export function UstozOwl({
         </g>
 
         {/* face discs */}
-        <circle cx="44" cy="62" r="16" fill={p.disc} />
-        <circle cx="76" cy="62" r="16" fill={p.disc} />
+        <circle cx="44" cy="62" r="16" style={tint(p.disc)} />
+        <circle cx="76" cy="62" r="16" style={tint(p.disc)} />
 
         {/* eyes */}
         {smiling ? (
@@ -217,7 +260,12 @@ export function UstozOwl({
             className={mood === 'surprised' ? undefined : 'animate-blink'}
             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
           >
-            <g transform={`translate(${pupilShift.x} ${pupilShift.y})`}>
+            <g
+              style={{
+                transform: `translate(${gaze.x}px, ${gaze.y}px)`,
+                transition: 'transform 220ms ease-out',
+              }}
+            >
               <circle cx="45" cy="63" r={pupilR} fill={INK} />
               <circle cx="75" cy="63" r={pupilR} fill={INK} />
               {mood === 'furious' ? (
@@ -235,8 +283,8 @@ export function UstozOwl({
         {/* eyelids: half-closed when annoyed, slanted inward when angry */}
         {mood === 'annoyed' ? (
           <g>
-            <path d="M34 63 A12 12 0 0 1 58 63 Z" fill={p.disc} />
-            <path d="M65 63 A12 12 0 0 1 89 63 Z" fill={p.disc} />
+            <path d="M34 63 A12 12 0 0 1 58 63 Z" style={tint(p.disc)} />
+            <path d="M65 63 A12 12 0 0 1 89 63 Z" style={tint(p.disc)} />
             <g stroke={INK} strokeWidth="2.6" strokeLinecap="round">
               <path d="M34.5 63 L57.5 62" />
               <path d="M65.5 62 L88.5 63" />
@@ -244,39 +292,26 @@ export function UstozOwl({
           </g>
         ) : null}
         {angry ? (
-          <g fill={p.disc}>
+          <g style={tint(p.disc)}>
             <path d="M33 50 L57 50 L57 63 L33 55 Z" />
             <path d="M63 50 L87 50 L87 55 L63 63 Z" />
           </g>
         ) : null}
 
-        {/* brows */}
-        {angry ? (
-          <g stroke={INK} strokeWidth={mood === 'furious' ? 5 : 4} strokeLinecap="round">
-            <path d="M33 53 L56 62" />
-            <path d="M87 53 L64 62" />
-          </g>
-        ) : mood === 'sad' ? (
-          <g stroke={INK} strokeWidth="3.2" strokeLinecap="round" fill="none">
-            <path d="M35 52 L53 46" />
-            <path d="M85 52 L67 46" />
-          </g>
-        ) : mood === 'surprised' ? (
-          <g stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none">
-            <path d="M36 47 q9 -7 18 0" />
-            <path d="M66 47 q9 -7 18 0" />
-          </g>
-        ) : mood === 'annoyed' ? (
-          <g stroke={INK} strokeWidth="3.2" strokeLinecap="round">
-            <path d="M36 50 L54 52" />
-            <path d="M66 51 L84 48" />
-          </g>
-        ) : mood === 'thinking' ? (
-          <g stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none">
-            <path d="M37 50 L53 50" />
-            <path d="M67 48 q8 -6 16 -1" />
-          </g>
-        ) : null}
+        {/* brows: always drawn, morphing between moods */}
+        <g
+          stroke={INK}
+          strokeLinecap="round"
+          fill="none"
+          style={{
+            opacity: brow.o,
+            strokeWidth: brow.w,
+            transition: 'opacity 260ms ease, stroke-width 260ms ease',
+          }}
+        >
+          <path d={brow.l} style={morph(brow.l)} />
+          <path d={brow.r} style={morph(brow.r)} />
+        </g>
 
         {/* cheeks */}
         <circle

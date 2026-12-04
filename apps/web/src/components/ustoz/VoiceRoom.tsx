@@ -8,7 +8,13 @@ import { SET_MOOD_TOOL_NAME, USTOZ_MOODS, type TutorPersona, type UstozMood } fr
 import { buttonClass, cn } from '@goprep/ui';
 import { UstozOwl, type OwlMood } from '@/components/brand/UstozOwl';
 import { ApiError, apiFetch } from '@/lib/api-client';
-import { PcmPlayer, bytesToBase64, startMicCapture, type MicCapture } from './live-audio';
+import {
+  bytesToBase64,
+  startMicCapture,
+  type MicCapture,
+  type PcmPlayer,
+  type PrimedVoiceAudio,
+} from './live-audio';
 
 interface VoiceSession {
   sessionId: string;
@@ -42,6 +48,34 @@ const MOOD_THEME: Record<UstozMood, { bg: string; light?: boolean }> = {
   furious: { bg: 'from-red-600 via-rose-800 to-black' },
 };
 
+/**
+ * Quick reactions read from what Ustoz is saying right now, so the face moves with the words
+ * between the model's own set_mood calls (a laugh, a disgusted "Tfu!", a gasp).
+ */
+const SPEECH_CUES: Array<{ pattern: RegExp; mood: UstozMood }> = [
+  { pattern: /\b(ha-?ha|xa-?xa|he-?he|hi-?hi|ха-?ха|хе-?хе)/i, mood: 'laughing' },
+  { pattern: /(tfu+|тьфу|uyat|блин|капец|dahshat)/i, mood: 'angry' },
+  { pattern: /\b(vo+y|wow|ого|nahotki|rostdanmi|really\?)/i, mood: 'surprised' },
+  { pattern: /\b(hmm+|xmm+|хмм+|o['‘’]ylab ko['‘’]r)/i, mood: 'thinking' },
+  { pattern: /\b(bravo|zo['‘’]r|ajoyib|excellent|молодец|qoyil)/i, mood: 'proud' },
+  { pattern: /\b(afsus|attang|eh+,)/i, mood: 'sad' },
+];
+const REACTION_MS = 1600;
+const ESCALATE: Partial<Record<UstozMood, UstozMood>> = { annoyed: 'angry', angry: 'furious' };
+
+function cueFor(text: string): UstozMood | null {
+  for (const cue of SPEECH_CUES) if (cue.pattern.test(text)) return cue.mood;
+  // An outburst ("?!" or "!!") pushes an irritated owl one step further for a moment.
+  return /\?!|!!|!\?/.test(text) ? 'angry' : null;
+}
+
+/** An "angry" cue escalates an already irritated owl, and only annoys a calm one. */
+function reactionMood(reaction: UstozMood, base: UstozMood): UstozMood {
+  if (reaction !== 'angry') return reaction;
+  if (base === 'furious') return 'furious';
+  return ESCALATE[base] ?? 'annoyed';
+}
+
 function isUstozMood(value: unknown): value is UstozMood {
   return typeof value === 'string' && (USTOZ_MOODS as readonly string[]).includes(value);
 }
@@ -54,10 +88,13 @@ function formatClock(totalSeconds: number): string {
 export function VoiceRoom({
   persona,
   locale,
+  primed,
   onClose,
   onOpenTranscript,
 }: {
   persona: TutorPersona;
+  /** Audio created inside the tap that opened the room (required by iOS); null if unsupported. */
+  primed: PrimedVoiceAudio | null;
   locale: string;
   onClose: () => void;
   onOpenTranscript?: (conversationId: string) => void;
@@ -68,8 +105,14 @@ export function VoiceRoom({
   const [phase, setPhase] = useState<Phase>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [emotion, setEmotion] = useState<UstozMood>('neutral');
+  const [reaction, setReaction] = useState<UstozMood | null>(null);
+  const [motion, setMotion] = useState({ t: 0 });
+  const [look, setLook] = useState({ x: 0, y: 0 });
+  const reactionTimer = useRef<number | null>(null);
+  const owlRef = useRef<HTMLDivElement>(null);
   const [levels, setLevels] = useState({ out: 0, in: 0 });
   const [speaking, setSpeaking] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [muted, setMuted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [maxSeconds, setMaxSeconds] = useState(300);
@@ -103,6 +146,14 @@ export function VoiceRoom({
       turns.push({ role, text: text.trimStart() });
     }
     openRoleRef.current = role;
+    if (role === 'assistant') {
+      const cue = cueFor(text);
+      if (cue) {
+        setReaction(cue);
+        if (reactionTimer.current) window.clearTimeout(reactionTimer.current);
+        reactionTimer.current = window.setTimeout(() => setReaction(null), REACTION_MS);
+      }
+    }
     const current = turns[turns.length - 1]!.text;
     setCaptions((prev) =>
       role === 'assistant'
@@ -114,6 +165,7 @@ export function VoiceRoom({
   const teardown = useCallback(() => {
     micRef.current?.stop();
     micRef.current = null;
+    primed?.dispose();
     try {
       sessionRef.current?.close();
     } catch {
@@ -122,7 +174,7 @@ export function VoiceRoom({
     sessionRef.current = null;
     playerRef.current?.close();
     playerRef.current = null;
-  }, []);
+  }, [primed]);
 
   const finish = useCallback(async () => {
     if (endingRef.current) return;
@@ -208,14 +260,24 @@ export function VoiceRoom({
       turnsRef.current = [];
       voiceRef.current = null;
 
-      const player = new PcmPlayer();
-      await player.resume();
-      if (cancelled) return player.close();
+      // Let a development double-mount cancel before touching the primed audio.
+      await Promise.resolve();
+      if (cancelled) return;
+      if (!primed) {
+        setError(t('errors.unsupported'));
+        setPhase('error');
+        return;
+      }
+      const player = primed.player;
       playerRef.current = player;
 
       let mic: MicCapture;
       try {
+        const stream = await primed.stream;
+        if (cancelled) return;
         mic = await startMicCapture(
+          primed.captureCtx,
+          stream,
           (pcm) => {
             const session = sessionRef.current;
             if (!session) return;
@@ -310,7 +372,8 @@ export function VoiceRoom({
       cancelled = true;
       // A server session was opened: close it properly so the transcript and XP are saved.
       if (voiceRef.current && !endingRef.current) void finish();
-      else teardown();
+      // Only release audio this mount actually took over (not a dev double-mount's first pass).
+      else if (playerRef.current) teardown();
     };
     // Mount-only: persona and locale are fixed for the life of a room.
   }, []);
@@ -327,6 +390,8 @@ export function VoiceRoom({
         const out = player?.level() ?? 0;
         setLevels((prev) => ({ out: prev.out * 0.4 + out * 0.6, in: inLevelRef.current }));
         setSpeaking(Boolean(player?.isPlaying));
+        setAudioBlocked(player ? !player.running : false);
+        setMotion({ t: performance.now() / 1000 });
       }
       frame = requestAnimationFrame(loop);
     };
@@ -365,6 +430,31 @@ export function VoiceRoom({
     };
   }, []);
 
+  // Eyes wander a little between lines, like a real face.
+  useEffect(() => {
+    if (phase !== 'live') return;
+    let id = 0;
+    const wander = () => {
+      setLook({ x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 3.5 });
+      id = window.setTimeout(wander, 1800 + Math.random() * 2600);
+    };
+    wander();
+    return () => window.clearTimeout(id);
+  }, [phase]);
+
+  useEffect(
+    () => () => {
+      if (reactionTimer.current) window.clearTimeout(reactionTimer.current);
+    },
+    [],
+  );
+
+  /** iOS can start suspended or get interrupted (calls, Siri); a tap brings sound back. */
+  function enableSound() {
+    void playerRef.current?.resume();
+    void primed?.captureCtx.resume().catch(() => undefined);
+  }
+
   function toggleMute() {
     const next = !muted;
     setMuted(next);
@@ -372,7 +462,13 @@ export function VoiceRoom({
   }
 
   const userTalking = !muted && levels.in > USER_TALKING_LEVEL && !speaking;
-  const displayEmotion: UstozMood = phase === 'live' ? emotion : 'neutral';
+  const shouting = speaking && levels.out > 0.7 ? ESCALATE[emotion] : undefined;
+  const displayEmotion: UstozMood =
+    phase === 'live'
+      ? reaction
+        ? reactionMood(reaction, emotion)
+        : (shouting ?? emotion)
+      : 'neutral';
   const owlMood: OwlMood =
     phase === 'connecting'
       ? 'thinking'
@@ -389,6 +485,34 @@ export function VoiceRoom({
               : userTalking
                 ? 'listening'
                 : 'idle';
+  // A small squash-and-stretch whenever the expression changes.
+  const lastMoodRef = useRef(owlMood);
+  useEffect(() => {
+    if (lastMoodRef.current === owlMood) return;
+    lastMoodRef.current = owlMood;
+    owlRef.current?.animate(
+      [
+        { transform: 'scale(1, 1)' },
+        { transform: 'scale(1.06, 0.94) translateY(4px)' },
+        { transform: 'scale(0.97, 1.05) translateY(-8px)' },
+        { transform: 'scale(1, 1)' },
+      ],
+      { duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)' },
+    );
+  }, [owlMood]);
+
+  const clock = motion.t;
+  const headBob = speaking ? -levels.out * 8 : Math.sin(clock * 1.7) * 1.6;
+  const headTilt = speaking
+    ? Math.sin(clock * 5.2) * (2 + levels.out * 6)
+    : userTalking
+      ? -6
+      : displayEmotion === 'thinking'
+        ? 6
+        : 0;
+  const headScale = 1 + (speaking ? levels.out * 0.04 : Math.sin(clock * 1.7) * 0.01);
+  const gaze = userTalking ? { x: -1, y: 2.5 } : speaking ? { x: look.x * 0.3, y: 0 } : look;
+
   const theme = MOOD_THEME[phase === 'error' ? 'sad' : displayEmotion];
   const light = Boolean(theme.light);
   const remaining = maxSeconds - elapsed;
@@ -498,15 +622,27 @@ export function VoiceRoom({
               transform: `scale(${1 + Math.min(0.45, (userTalking ? levels.in : levels.out) * 2.2)})`,
             }}
           />
-          <UstozOwl
-            mood={owlMood}
-            mouthOpen={speaking ? levels.out : undefined}
-            size={280}
-            className={cn(
-              'relative h-[min(58vw,280px)] w-[min(58vw,280px)] drop-shadow-2xl',
-              light ? 'text-ink-900' : 'text-black',
-            )}
-          />
+          <div
+            className="relative"
+            style={{
+              transform: `translateY(${headBob.toFixed(2)}px) rotate(${headTilt.toFixed(2)}deg) scale(${headScale.toFixed(3)})`,
+              transformOrigin: '50% 90%',
+              transition: 'transform 110ms linear',
+            }}
+          >
+            <div ref={owlRef} style={{ transformOrigin: '50% 95%' }}>
+              <UstozOwl
+                mood={owlMood}
+                mouthOpen={speaking ? levels.out : undefined}
+                look={gaze}
+                size={280}
+                className={cn(
+                  'h-[min(58vw,280px)] w-[min(58vw,280px)] drop-shadow-2xl',
+                  light ? 'text-ink-900' : 'text-black',
+                )}
+              />
+            </div>
+          </div>
         </div>
 
         {phase === 'live' && displayEmotion !== 'neutral' ? (
@@ -527,6 +663,16 @@ export function VoiceRoom({
         >
           {phase === 'error' ? error : phase === 'ended' ? null : status}
         </p>
+
+        {phase === 'live' && audioBlocked ? (
+          <button
+            type="button"
+            onClick={enableSound}
+            className={buttonClass('accent', 'md', 'mt-4 animate-pulse')}
+          >
+            {t('enableSound')}
+          </button>
+        ) : null}
 
         {/* captions */}
         {phase === 'live' || phase === 'ending' ? (

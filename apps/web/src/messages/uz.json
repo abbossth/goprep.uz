@@ -227,8 +227,10 @@
         "daily": "Bugungi ovozli suhbatlar limiti tugadi. Ertaga yana gaplashamiz!",
         "quota": "Haftalik Ustoz limiti tugadi. Pro tarifda limit ancha katta.",
         "generic": "Ovozli rejim hozir ishlamayapti. Birozdan keyin urinib ko‘ring.",
-        "dropped": "Aloqa uzildi."
-      }
+        "dropped": "Aloqa uzildi.",
+        "unsupported": "Bu brauzer ovozli rejimni qo‘llab-quvvatlamaydi. Safari, Chrome yoki Firefox’ning yangi versiyasidan foydalaning."
+      },
+      "enableSound": "Ovozni yoqish uchun bosing"
     },
     "personaHot": "Jahldor Ustoz",
     "personaHotDesc": "Baqiradi, to‘ng‘illaydi, tez portlaydi",

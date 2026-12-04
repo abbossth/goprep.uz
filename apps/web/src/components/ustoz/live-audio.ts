@@ -3,60 +3,65 @@
 /**
  * Browser audio for the Ustoz voice room: microphone → 16 kHz PCM chunks for Gemini Live,
  * and gapless playback of the 24 kHz PCM it sends back, with live levels for the owl.
+ *
+ * Works on iOS/iPadOS Safari (and every iPhone browser, which all use WebKit):
+ * - audio contexts are created and unlocked synchronously inside the tap (`primeVoiceAudio`),
+ *   because WebKit only lets audio start during a user gesture;
+ * - both contexts run at the device rate; 24 kHz speech is played through 24 kHz buffers
+ *   that the browser resamples (forcing a 24 kHz context distorts audio on iOS);
+ * - the audio session is set to play-and-record so speech stays on the loud speaker while the
+ *   mic is open and is not silenced by the ring/silent switch (iOS 17+);
+ * - older WebKit without AudioWorklet falls back to a ScriptProcessor.
  */
 
-const CAPTURE_WORKLET = `
-class PcmCapture extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this.ratio = sampleRate / 16000;
-    this.phase = 0;
-    this.acc = 0;
-    this.n = 0;
-    this.size = 1024;
-    this.out = new Int16Array(this.size);
-    this.idx = 0;
-    this.levelSum = 0;
-    this.levelCount = 0;
-  }
-  process(inputs) {
-    const input = inputs[0] && inputs[0][0];
-    if (!input) return true;
-    for (let i = 0; i < input.length; i++) {
-      const s = input[i];
-      this.levelSum += s * s;
-      this.acc += s;
-      this.n++;
-      this.phase += 1;
-      if (this.phase >= this.ratio) {
-        this.phase -= this.ratio;
-        const v = Math.max(-1, Math.min(1, this.acc / this.n));
-        this.out[this.idx++] = v < 0 ? v * 0x8000 : v * 0x7fff;
-        this.acc = 0;
-        this.n = 0;
-        if (this.idx === this.size) {
-          this.port.postMessage({ pcm: this.out.buffer }, [this.out.buffer]);
-          this.out = new Int16Array(this.size);
-          this.idx = 0;
-        }
-      }
-    }
-    this.levelCount += input.length;
-    if (this.levelCount >= 2048) {
-      this.port.postMessage({ level: Math.sqrt(this.levelSum / this.levelCount) });
-      this.levelSum = 0;
-      this.levelCount = 0;
-    }
-    return true;
+const WORKLET_URL = '/audio/pcm-capture-worklet.js';
+const OUTPUT_RATE = 24000;
+const TARGET_RATE = 16000;
+
+type AudioContextCtor = typeof AudioContext;
+
+function audioContextCtor(): AudioContextCtor {
+  const w = window as unknown as {
+    AudioContext?: AudioContextCtor;
+    webkitAudioContext?: AudioContextCtor;
+  };
+  const ctor = w.AudioContext ?? w.webkitAudioContext;
+  if (!ctor) throw new Error('Web Audio is not supported');
+  return ctor;
+}
+
+interface AudioSessionLike {
+  type: string;
+}
+
+function setAudioSessionType(type: 'play-and-record' | 'auto'): void {
+  const session = (navigator as unknown as { audioSession?: AudioSessionLike }).audioSession;
+  if (!session) return;
+  try {
+    session.type = type;
+  } catch {
+    // Not supported on this browser version.
   }
 }
-registerProcessor('pcm-capture', PcmCapture);
-`;
+
+/** Plays one silent sample: the canonical way to unlock audio output on iOS during a tap. */
+function unlock(ctx: AudioContext): void {
+  try {
+    const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    // Best effort.
+  }
+  void ctx.resume().catch(() => undefined);
+}
 
 export function bytesToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = '';
-  const step = 0x8000;
+  const step = 0x2000;
   for (let i = 0; i < bytes.length; i += step) {
     binary += String.fromCharCode(...bytes.subarray(i, i + step));
   }
@@ -70,17 +75,36 @@ function base64ToInt16(data: string): Int16Array {
   return new Int16Array(bytes.buffer, 0, Math.floor(bytes.length / 2));
 }
 
-export interface MicCapture {
-  stop(): void;
-  setMuted(muted: boolean): void;
+export function isVoiceSupported(): boolean {
+  if (typeof window === 'undefined') return false;
+  const w = window as unknown as { AudioContext?: unknown; webkitAudioContext?: unknown };
+  return Boolean(
+    typeof navigator.mediaDevices?.getUserMedia === 'function' &&
+    (w.AudioContext || w.webkitAudioContext) &&
+    window.WebSocket,
+  );
 }
 
-/** Starts the microphone. `onChunk` receives 16 kHz mono PCM16; `onLevel` an RMS level 0–1. */
-export async function startMicCapture(
-  onChunk: (pcm: ArrayBuffer) => void,
-  onLevel: (level: number) => void,
-): Promise<MicCapture> {
-  const stream = await navigator.mediaDevices.getUserMedia({
+/** Everything the room needs, created synchronously inside the user's tap. */
+export interface PrimedVoiceAudio {
+  player: PcmPlayer;
+  captureCtx: AudioContext;
+  stream: Promise<MediaStream>;
+  /** Releases anything the room never took over (e.g. it was closed while connecting). */
+  dispose(): void;
+}
+
+/**
+ * Call this directly in the click/tap handler that opens the voice room, before any await.
+ */
+export function primeVoiceAudio(): PrimedVoiceAudio {
+  setAudioSessionType('play-and-record');
+  const Ctor = audioContextCtor();
+  const player = new PcmPlayer(new Ctor());
+  unlock(player.context);
+  const captureCtx = new Ctor();
+  unlock(captureCtx);
+  const stream = navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,
       echoCancellation: true,
@@ -88,26 +112,115 @@ export async function startMicCapture(
       autoGainControl: true,
     },
   });
-  const ctx = new AudioContext();
-  const url = URL.createObjectURL(new Blob([CAPTURE_WORKLET], { type: 'text/javascript' }));
-  try {
-    await ctx.audioWorklet.addModule(url);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  const source = ctx.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(ctx, 'pcm-capture');
-  let muted = false;
-  node.port.onmessage = (event: MessageEvent<{ pcm?: ArrayBuffer; level?: number }>) => {
-    if (event.data.level !== undefined) onLevel(muted ? 0 : event.data.level);
-    if (event.data.pcm && !muted) onChunk(event.data.pcm);
+  // The room awaits it; this only stops an "unhandled rejection" if it is never awaited.
+  stream.catch(() => undefined);
+
+  let disposed = false;
+  return {
+    player,
+    captureCtx,
+    stream,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      player.close();
+      void captureCtx.close().catch(() => undefined);
+      void stream
+        .then((s) => s.getTracks().forEach((track) => track.stop()))
+        .catch(() => undefined);
+      setAudioSessionType('auto');
+    },
   };
-  source.connect(node);
-  // The worklet must be pulled by the graph; a muted gain keeps the mic out of the speakers.
+}
+
+export interface MicCapture {
+  stop(): void;
+  setMuted(muted: boolean): void;
+}
+
+/** Box-filter downsampler for the ScriptProcessor fallback (same maths as the worklet). */
+class Downsampler {
+  private readonly ratio: number;
+  private phase = 0;
+  private acc = 0;
+  private n = 0;
+  private out = new Int16Array(1024);
+  private idx = 0;
+
+  constructor(inputRate: number) {
+    this.ratio = inputRate / TARGET_RATE;
+  }
+
+  push(input: Float32Array, emit: (pcm: ArrayBuffer) => void): number {
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) {
+      const s = input[i]!;
+      sum += s * s;
+      this.acc += s;
+      this.n++;
+      this.phase += 1;
+      if (this.phase >= this.ratio) {
+        this.phase -= this.ratio;
+        const v = Math.max(-1, Math.min(1, this.acc / this.n));
+        this.out[this.idx++] = v < 0 ? v * 0x8000 : v * 0x7fff;
+        this.acc = 0;
+        this.n = 0;
+        if (this.idx === this.out.length) {
+          emit(this.out.buffer);
+          this.out = new Int16Array(1024);
+          this.idx = 0;
+        }
+      }
+    }
+    return Math.sqrt(sum / Math.max(1, input.length));
+  }
+}
+
+/** Wires the primed microphone stream to 16 kHz PCM chunks and an RMS level (0–1). */
+export async function startMicCapture(
+  ctx: AudioContext,
+  stream: MediaStream,
+  onChunk: (pcm: ArrayBuffer) => void,
+  onLevel: (level: number) => void,
+): Promise<MicCapture> {
+  if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
+  const source = ctx.createMediaStreamSource(stream);
+  // A muted sink keeps the graph pulling audio without echoing the mic to the speakers.
   const sink = ctx.createGain();
   sink.gain.value = 0;
-  node.connect(sink).connect(ctx.destination);
-  if (ctx.state === 'suspended') await ctx.resume();
+  sink.connect(ctx.destination);
+  let muted = false;
+  let disconnect: () => void;
+
+  if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+    await ctx.audioWorklet.addModule(WORKLET_URL);
+    const node = new AudioWorkletNode(ctx, 'pcm-capture');
+    node.port.onmessage = (event: MessageEvent<{ pcm?: ArrayBuffer; level?: number }>) => {
+      if (event.data.level !== undefined) onLevel(muted ? 0 : event.data.level);
+      if (event.data.pcm && !muted) onChunk(event.data.pcm);
+    };
+    source.connect(node);
+    node.connect(sink);
+    disconnect = () => {
+      node.port.onmessage = null;
+      node.disconnect();
+    };
+  } else {
+    const processor = ctx.createScriptProcessor(4096, 1, 1);
+    const downsampler = new Downsampler(ctx.sampleRate);
+    processor.onaudioprocess = (event) => {
+      const level = downsampler.push(event.inputBuffer.getChannelData(0), (pcm) => {
+        if (!muted) onChunk(pcm);
+      });
+      onLevel(muted ? 0 : level);
+    };
+    source.connect(processor);
+    processor.connect(sink);
+    disconnect = () => {
+      processor.onaudioprocess = null;
+      processor.disconnect();
+    };
+  }
 
   return {
     setMuted(next) {
@@ -115,11 +228,11 @@ export async function startMicCapture(
       for (const track of stream.getAudioTracks()) track.enabled = !next;
     },
     stop() {
-      node.port.onmessage = null;
+      disconnect();
       source.disconnect();
-      node.disconnect();
+      sink.disconnect();
       for (const track of stream.getTracks()) track.stop();
-      void ctx.close();
+      void ctx.close().catch(() => undefined);
     },
   };
 }
@@ -132,30 +245,43 @@ export class PcmPlayer {
   private readonly sources = new Set<AudioBufferSourceNode>();
   private readonly levelData: Uint8Array<ArrayBuffer>;
   private nextTime = 0;
+  private closed = false;
 
-  constructor(sampleRate = 24000) {
-    this.ctx = new AudioContext({ sampleRate });
+  constructor(ctx: AudioContext) {
+    this.ctx = ctx;
     this.gain = this.ctx.createGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 512;
     this.levelData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
-    this.gain.connect(this.analyser).connect(this.ctx.destination);
+    this.gain.connect(this.analyser);
+    this.analyser.connect(this.ctx.destination);
+  }
+
+  get context(): AudioContext {
+    return this.ctx;
+  }
+
+  /** True when the browser is actually letting audio out (iOS can suspend or interrupt it). */
+  get running(): boolean {
+    return this.ctx.state === 'running';
   }
 
   async resume(): Promise<void> {
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (this.ctx.state !== 'running') await this.ctx.resume().catch(() => undefined);
   }
 
   enqueue(base64Pcm: string): void {
+    if (this.closed) return;
     const pcm = base64ToInt16(base64Pcm);
     if (pcm.length === 0) return;
-    const buffer = this.ctx.createBuffer(1, pcm.length, this.ctx.sampleRate);
+    // A 24 kHz buffer in a device-rate context: the browser resamples it cleanly.
+    const buffer = this.ctx.createBuffer(1, pcm.length, OUTPUT_RATE);
     const channel = buffer.getChannelData(0);
     for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i]! / 0x8000;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.gain);
-    const startAt = Math.max(this.ctx.currentTime + 0.03, this.nextTime);
+    const startAt = Math.max(this.ctx.currentTime + 0.04, this.nextTime);
     source.start(startAt);
     this.nextTime = startAt + buffer.duration;
     this.sources.add(source);
@@ -191,7 +317,10 @@ export class PcmPlayer {
   }
 
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.interrupt();
-    void this.ctx.close();
+    void this.ctx.close().catch(() => undefined);
+    setAudioSessionType('auto');
   }
 }

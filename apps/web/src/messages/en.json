@@ -227,8 +227,10 @@
         "daily": "You have used today’s voice calls. Let’s talk again tomorrow!",
         "quota": "Your weekly Ustoz limit is used up. Pro has a much higher limit.",
         "generic": "Voice mode is unavailable right now. Please try again shortly.",
-        "dropped": "The connection dropped."
-      }
+        "dropped": "The connection dropped.",
+        "unsupported": "This browser does not support voice mode. Use a recent Safari, Chrome or Firefox."
+      },
+      "enableSound": "Tap to turn on sound"
     },
     "personaHot": "Hot-tempered Ustoz",
     "personaHotDesc": "Shouts, grumbles, explodes fast",
