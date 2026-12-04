@@ -288,6 +288,7 @@ export class PcmPlayer {
   private readonly gain: GainNode;
   private readonly sources = new Set<AudioBufferSourceNode>();
   private readonly levelData: Uint8Array<ArrayBuffer>;
+  private readonly freqData: Uint8Array<ArrayBuffer>;
   private nextTime = 0;
   private closed = false;
 
@@ -296,7 +297,9 @@ export class PcmPlayer {
     this.gain = this.ctx.createGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 512;
+    this.analyser.smoothingTimeConstant = 0.5;
     this.levelData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
+    this.freqData = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
     this.gain.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
   }
@@ -358,6 +361,32 @@ export class PcmPlayer {
       sum += centred * centred;
     }
     return Math.min(1, Math.sqrt(sum / this.levelData.length) * 4);
+  }
+
+  /**
+   * A rough vowel colour of the voice for lip shapes: the share of energy in the upper
+   * formant band (i/e sound "wide", high) versus the low band (o/u sound "round", low).
+   */
+  brightness(): number {
+    if (!this.isPlaying) return 0.3;
+    this.analyser.getByteFrequencyData(this.freqData);
+    const binHz = this.ctx.sampleRate / this.analyser.fftSize;
+    const band = (from: number, to: number) => {
+      let sum = 0;
+      let n = 0;
+      for (
+        let i = Math.floor(from / binHz);
+        i <= Math.min(this.freqData.length - 1, to / binHz);
+        i++
+      ) {
+        sum += this.freqData[i]!;
+        n++;
+      }
+      return n ? sum / n : 0;
+    };
+    const low = band(250, 900);
+    const high = band(1800, 3600);
+    return high / (low + high + 1);
   }
 
   close(): void {
