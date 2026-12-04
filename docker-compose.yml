@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: goprep-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-goprep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-goprep_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-goprep}
+    ports:
+      - "5432:5432"
+    volumes:
+      - goprep_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-goprep} -d ${POSTGRES_DB:-goprep}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: goprep-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - goprep_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: goprep-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-goprep}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-goprep_minio_secret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - goprep_minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: goprep-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-goprep} $${MINIO_ROOT_PASSWORD:-goprep_minio_secret};
+      mc mb --ignore-existing local/$${S3_BUCKET:-goprep-media};
+      mc anonymous set download local/$${S3_BUCKET:-goprep-media}/tts;
+      exit 0;
+      "
+
+volumes:
+  goprep_postgres_data:
+  goprep_redis_data:
+  goprep_minio_data:

@@ -1,0 +1,54 @@
+{
+  "brand": "GoPrep.uz",
+  "nav": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "writing": "Writing",
+    "speaking": "Speaking",
+    "practice": "Reading & Listening",
+    "tutor": "Ustoz AI",
+    "admin": "Admin",
+    "login": "Sign in",
+    "logout": "Sign out"
+  },
+  "hero": {
+    "badge": "AI IELTS Preparation Platform for Uzbekistan",
+    "title": "Reach your target IELTS band faster",
+    "subtitle": "Realistic mock tests, instant AI feedback on Writing and Speaking, and an Uzbek-speaking AI tutor that explains every mistake.",
+    "ctaPrimary": "Start Free",
+    "ctaSecondary": "Check Writing"
+  },
+  "howItWorks": {
+    "title": "How it works",
+    "step1Title": "1. Set your target & exam date",
+    "step1Desc": "Choose Academic or General Training, current level, and target band.",
+    "step2Title": "2. Practice under timed conditions",
+    "step2Desc": "Write essays with live word count, record Speaking answers, or take Reading/Listening drills.",
+    "step3Title": "3. Get strict examiner feedback",
+    "step3Desc": "See 4-criteria scores, quoted evidence, inline corrections, and +0.5/+1.0 action steps."
+  },
+  "features": {
+    "title": "Platform features",
+    "f1": "Writing Task 1 & 2 AI evaluation across all 4 criteria",
+    "f2": "Speaking Mock (Parts 1–3) with TTS examiner voice and transcript analysis",
+    "f3": "Reading & Listening auto-grading with editable Academic & GT band tables",
+    "f4": "AI Tutor Ustoz with Uzbek explanations and cached voice replies"
+  },
+  "pricing": {
+    "title": "Pricing",
+    "freeTitle": "Free",
+    "freePrice": "0 UZS / mo",
+    "freeDesc": "2 Writing checks, 1 Speaking mock, and 25 Tutor messages per week.",
+    "proTitle": "Pro (Click / Payme in Phase 2)",
+    "proPrice": "99,000 UZS / mo",
+    "proDesc": "30 Writing checks, 15 Speaking mocks, and 500 Tutor messages per week."
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "q1": "Is the AI band score official?",
+    "a1": "No, it is an AI estimate calibrated strictly against public IELTS band descriptors.",
+    "q2": "Does it work well on mobile 3G connections?",
+    "a2": "Yes, pages use SSR/streaming and lazy-load audio assets only on demand."
+  },
+  "disclaimer": "This is an AI estimate, not an official IELTS score."
+}

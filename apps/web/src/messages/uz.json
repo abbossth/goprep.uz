@@ -1,0 +1,54 @@
+{
+  "brand": "GoPrep.uz",
+  "nav": {
+    "home": "Bosh sahifa",
+    "dashboard": "Kabinet",
+    "writing": "Writing",
+    "speaking": "Speaking",
+    "practice": "Reading & Listening",
+    "tutor": "Ustoz AI",
+    "admin": "Admin",
+    "login": "Kirish",
+    "logout": "Chiqish"
+  },
+  "hero": {
+    "badge": "O‘zbekistonlik talabalar uchun AI IELTS platformasi",
+    "title": "IELTS maqsadingizga tezroq va aniqroq yeting",
+    "subtitle": "Realistik mock testlar, Writing va Speaking bo‘yicha soniyalarda AI tahlili, shaxsiy reja hamda o‘zbek tilida tushuntiradigan Ustoz AI.",
+    "ctaPrimary": "Bepul boshlash",
+    "ctaSecondary": "Writing tekshirish"
+  },
+  "howItWorks": {
+    "title": "Qanday ishlaydi?",
+    "step1Title": "1. Maqsad va darajani belgilang",
+    "step1Desc": "Target band, imtihon sanasi va Academic/General yo‘nalishini tanlang.",
+    "step2Title": "2. Mock test yoki insho topshiring",
+    "step2Desc": "Taymerli Writing, ovozli Speaking yoki Reading/Listening mashqlarini bajaring.",
+    "step3Title": "3. O‘zbekcha izoh va +0.5/+1 reja oling",
+    "step3Desc": "Har bir mezon bo‘yicha xatolar, iqtiboslar va yaxshilangan namuna bilan o‘sing."
+  },
+  "features": {
+    "title": "Asosiy imkoniyatlar",
+    "f1": "Writing Task 1 & 2 AI tekshiruvi (4 mezon + inline tuzatish)",
+    "f2": "Speaking Mock (Parts 1–3) eksaminer ovozi va talaffuz tahlili bilan",
+    "f3": "Reading & Listening auto-baholash (Academic va GT jadvallari)",
+    "f4": "Ustoz AI — o‘zbek tilida grammatika va xatolar tahlili"
+  },
+  "pricing": {
+    "title": "Tariflar",
+    "freeTitle": "Bepul (Free)",
+    "freePrice": "0 so‘m / oy",
+    "freeDesc": "Haftasiga 2 ta Writing tekshiruv, 1 ta Speaking mock va 25 ta Ustoz xabari.",
+    "proTitle": "Pro (Tez kunda Click/Payme)",
+    "proPrice": "99 000 so‘m / oy",
+    "proDesc": "Haftasiga 30 ta Writing, 15 ta Speaking mock va 500 ta Ustoz xabari."
+  },
+  "faq": {
+    "title": "Ko‘p so‘raladigan savollar",
+    "q1": "AI bahosi rasmiy IELTS baliga yaqinmi?",
+    "a1": "Ha, baholash rasmiy IELTS band deskriptorlari asosida qat'iy mezonlar bilan hisoblanadi, ammo bu AI taxmini hisoblanadi.",
+    "q2": "Sekin internetda ham ishlaydimi?",
+    "a2": "Ha, sahifalar yengil, audio esa faqat kerak bo‘lganda yuklanadi (3G ga mos)."
+  },
+  "disclaimer": "Bu AI taxmini bo‘lib, rasmiy IELTS bali emas."
+}

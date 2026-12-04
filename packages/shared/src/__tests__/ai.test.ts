@@ -1,0 +1,162 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AiService,
+  loadAiConfigFromEnv,
+  type GenAiClientLike,
+} from '../ai/ai.service.js';
+import { WritingEvaluationSchema } from '../schemas/evaluation.js';
+
+const VALID_WRITING_PAYLOAD = {
+  criteria: {
+    taskResponse: {
+      band: 6.5,
+      strengths: ['Clear position throughout'],
+      weaknesses: ['Second body paragraph needs deeper support'],
+      evidenceQuotes: ['While remote work increases flexibility, it can reduce team cohesion.'],
+    },
+    coherenceCohesion: {
+      band: 6.5,
+      strengths: ['Logical paragraph progression'],
+      weaknesses: ['Overuse of "Moreover"'],
+      evidenceQuotes: ['Moreover, employees save commuting time.'],
+    },
+    lexicalResource: {
+      band: 6.0,
+      strengths: ['Accurate topic vocabulary'],
+      weaknesses: ['Repetition of "important"'],
+      evidenceQuotes: ['It is very important for companies'],
+    },
+    grammaticalRange: {
+      band: 6.0,
+      strengths: ['Correct complex sentences'],
+      weaknesses: ['Article omission before singular countable nouns'],
+      evidenceQuotes: ['Remote worker can manage schedule better.'],
+    },
+  },
+  overallBand: 6.5,
+  summary: 'A solid Band 6.5 response with clear structure and minor grammar slips.',
+  summaryUz: 'Aniq tuzilishga ega 6.5 darajadagi insho, ayrim grammatik xatolar mavjud.',
+  inlineCorrections: [
+    {
+      original: 'Remote worker can manage schedule better.',
+      suggestion: 'A remote worker can manage their schedule more effectively.',
+      explanation: 'Add indefinite article "A" and determiner "their".',
+      explanationUz: '"A" artikli va "their" egalik olmoshini qo‘shing.',
+      category: 'grammar' as const,
+    },
+  ],
+  improvedEssay: 'Improved essay version...',
+  bandBoostTips: [
+    {
+      targetDelta: '+0.5' as const,
+      action: 'Expand the second body paragraph with a concrete workplace example.',
+      actionUz: 'Ikkinchi asosiy abzatsni aniq ish joyi misoli bilan kengaytiring.',
+    },
+  ],
+};
+
+describe('AiService', () => {
+  it('retries once on invalid JSON and succeeds with usage logging', async () => {
+    const createMock = vi
+      .fn()
+      .mockResolvedValueOnce({ output_text: '{invalid json' })
+      .mockResolvedValueOnce({
+        output_text: JSON.stringify(VALID_WRITING_PAYLOAD),
+        usage: { total_input_tokens: 500, total_output_tokens: 300 },
+      });
+
+    const mockClient: GenAiClientLike = {
+      interactions: { create: createMock },
+      authTokens: { create: vi.fn() },
+    };
+
+    const usageSpy = vi.fn();
+    const service = new AiService(
+      loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key' }),
+      usageSpy,
+      mockClient,
+    );
+
+    const res = await service.generateStructured({
+      feature: 'WRITING_CHECK',
+      systemInstruction: 'Grade strictly',
+      input: 'Essay text',
+      schema: WritingEvaluationSchema,
+    });
+
+    expect(res.data.overallBand).toBe(6.5);
+    expect(res.model).toBe('gemini-3.8-flash');
+    expect(createMock).toHaveBeenCalledTimes(2);
+    expect(usageSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to scoringFallbackModel when primary model fails with network error', async () => {
+    const createMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('503 Service Unavailable'))
+      .mockResolvedValueOnce({
+        output_text: JSON.stringify(VALID_WRITING_PAYLOAD),
+        usage: { total_input_tokens: 400, total_output_tokens: 200 },
+      });
+
+    const mockClient: GenAiClientLike = {
+      interactions: { create: createMock },
+      authTokens: { create: vi.fn() },
+    };
+
+    const service = new AiService(
+      { ...loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key' }), maxRetries: 0 },
+      undefined,
+      mockClient,
+    );
+
+    const res = await service.generateStructured({
+      feature: 'WRITING_CHECK',
+      systemInstruction: 'Grade strictly',
+      input: 'Essay text',
+      schema: WritingEvaluationSchema,
+    });
+
+    expect(res.model).toBe('gemini-3.5-flash-lite');
+    expect(res.data.criteria.taskResponse.band).toBe(6.5);
+  });
+
+  it('generates TTS audio and falls back on error', async () => {
+    const audioB64 = Buffer.from('RIFF_FAKE_WAV').toString('base64');
+    const createMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('429 rate limit'))
+      .mockResolvedValueOnce({
+        output_audio: { data: audioB64, mime_type: 'audio/wav' },
+      });
+
+    const mockClient: GenAiClientLike = {
+      interactions: { create: createMock },
+      authTokens: { create: vi.fn() },
+    };
+
+    const service = new AiService(
+      { ...loadAiConfigFromEnv({ GEMINI_API_KEY: 'test-key' }), maxRetries: 0 },
+      undefined,
+      mockClient,
+    );
+
+    const tts = await service.generateSpeech({ text: 'Salom!', style: 'friendly' });
+    expect(tts.model).toBe('gemini-3.8-flash-lite-tts');
+    expect(tts.audioBuffer.toString()).toBe('RIFF_FAKE_WAV');
+  });
+
+  it('mints ephemeral Live API token without exposing API key', async () => {
+    const authCreate = vi.fn().mockResolvedValue({ name: 'auth_tokens/ephemeral_123' });
+    const mockClient: GenAiClientLike = {
+      interactions: { create: vi.fn() },
+      authTokens: { create: authCreate },
+    };
+
+    const service = new AiService(loadAiConfigFromEnv({ GEMINI_API_KEY: 'secret' }), undefined, mockClient);
+    const token = await service.createLiveEphemeralToken('You are an IELTS examiner');
+
+    expect(token.tokenName).toBe('auth_tokens/ephemeral_123');
+    expect(token.model).toBe('gemini-3.8-live');
+  });
+});

@@ -1,0 +1,464 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum TestType {
+  ACADEMIC
+  GENERAL_TRAINING
+}
+
+enum SkillType {
+  LISTENING
+  READING
+  WRITING
+  SPEAKING
+}
+
+enum SubmissionType {
+  WRITING_T1
+  WRITING_T2
+  SPEAKING
+}
+
+enum SubmissionStatus {
+  QUEUED
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  EXPIRED
+}
+
+enum PaymentProvider {
+  CLICK
+  PAYME
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE_NOT_GIVEN
+  YES_NO_NOT_GIVEN
+  MATCHING_HEADINGS
+  SENTENCE_COMPLETION
+  SUMMARY_COMPLETION
+  NOTE_COMPLETION
+  MAP_LABELLING
+  WRITING_PROMPT
+  SPEAKING_PART
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  name          String
+  image         String?
+  role          UserRole @default(STUDENT)
+  telegramId    String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions           Session[]
+  accounts           Account[]
+  profile            Profile?
+  subscriptions      Subscription[]
+  payments           Payment[]
+  quotas             Quota[]
+  attempts           Attempt[]
+  submissions        Submission[]
+  audioAssets        AudioAsset[]
+  tutorConversations TutorConversation[]
+  vocabularyItems    VocabularyItem[]
+  studyPlans         StudyPlan[]
+  aiUsages           AiUsage[]
+  auditLogs          AuditLog[]
+  ownedGroups        TeacherGroup[]      @relation("TeacherOwnedGroups")
+  memberGroups       TeacherGroup[]      @relation("GroupStudents")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Profile {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetBand      Float     @default(7.0)
+  examDate        DateTime?
+  testType        TestType  @default(ACADEMIC)
+  level           String    @default("B1")
+  locale          String    @default("uz")
+  streakDays      Int       @default(0)
+  lastActiveAt    DateTime?
+  onboardingDone  Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Plan {
+  id                    String         @id @default(cuid())
+  slug                  String         @unique
+  name                  String
+  priceUzs              Int            @default(0)
+  writingChecksPerWeek  Int            @default(2)
+  speakingMocksPerWeek  Int            @default(1)
+  tutorMessagesPerWeek  Int            @default(25)
+  liveSpeakingEnabled   Boolean        @default(false)
+  isActive              Boolean        @default(true)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  subscriptions         Subscription[]
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId             String
+  plan               Plan               @relation(fields: [planId], references: [id])
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([userId, status])
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       PaymentProvider
+  externalTxId   String          @unique
+  amountUzs      Int
+  status         PaymentStatus   @default(PENDING)
+  idempotencyKey String          @unique
+  rawPayload     Json?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([userId])
+}
+
+model Quota {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekKey              String
+  writingChecksUsed    Int      @default(0)
+  speakingMocksUsed    Int      @default(0)
+  tutorMessagesUsed    Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([userId, weekKey])
+}
+
+model Test {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  description String?
+  skill       SkillType
+  testType    TestType  @default(ACADEMIC)
+  durationSec Int
+  isSample    Boolean   @default(false)
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sections    Section[]
+  attempts    Attempt[]
+  submissions Submission[]
+
+  @@index([skill, testType, isPublished])
+}
+
+model Section {
+  id          String     @id @default(cuid())
+  testId      String
+  test        Test       @relation(fields: [testId], references: [id], onDelete: Cascade)
+  orderIndex  Int
+  title       String
+  passageText String?
+  audioUrl    String?
+  metadata    Json?
+  questions   Question[]
+
+  @@index([testId, orderIndex])
+}
+
+model Question {
+  id            String       @id @default(cuid())
+  sectionId     String
+  section       Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  orderIndex    Int
+  type          QuestionType
+  prompt        String
+  options       Json?
+  correctAnswer Json?
+  explanation   String?
+  points        Int          @default(1)
+  answers       Answer[]
+
+  @@index([sectionId, orderIndex])
+}
+
+model BandConversionTable {
+  id        String    @id @default(cuid())
+  skill     SkillType
+  testType  TestType
+  minRaw    Int
+  maxRaw    Int
+  band      Float
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([skill, testType])
+}
+
+model Attempt {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testId      String
+  test        Test      @relation(fields: [testId], references: [id])
+  rawScore    Int?
+  bandScore   Float?
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  answers     Answer[]
+
+  @@index([userId, startedAt])
+}
+
+model Answer {
+  id         String   @id @default(cuid())
+  attemptId  String
+  attempt    Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id])
+  response   Json
+  isCorrect  Boolean?
+
+  @@unique([attemptId, questionId])
+}
+
+model Submission {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testId           String?
+  test             Test?            @relation(fields: [testId], references: [id])
+  type             SubmissionType
+  status           SubmissionStatus @default(QUEUED)
+  promptText       String
+  contentText      String?
+  wordCount        Int?
+  durationSeconds  Int              @default(0)
+  feedbackLanguage String           @default("uz")
+  audioAssetId     String?
+  audioAsset       AudioAsset?      @relation(fields: [audioAssetId], references: [id])
+  jobId            String?
+  errorMessage     String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  evaluation       Evaluation?
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model Evaluation {
+  id            String     @id @default(cuid())
+  submissionId  String     @unique
+  submission    Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  criteria      Json
+  overallBand   Float
+  feedback      Json
+  model         String
+  promptVersion String
+  createdAt     DateTime   @default(now())
+}
+
+model AudioAsset {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  objectKey       String       @unique
+  mimeType        String
+  fileSizeBytes   Int
+  durationSeconds Int
+  createdAt       DateTime     @default(now())
+  submissions     Submission[]
+
+  @@index([userId])
+}
+
+model TtsCache {
+  id        String   @id @default(cuid())
+  cacheKey  String   @unique
+  textHash  String
+  voice     String
+  style     String
+  objectKey String
+  mimeType  String
+  model     String
+  createdAt DateTime @default(now())
+}
+
+model TutorConversation {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String         @default("Ustoz bilan suhbat")
+  persona   String         @default("friendly")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  messages  TutorMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model TutorMessage {
+  id             String            @id @default(cuid())
+  conversationId String
+  conversation   TutorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  ttsObjectKey   String?
+  createdAt      DateTime          @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model VocabularyItem {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word       String
+  meaningUz  String
+  example    String
+  nextReview DateTime @default(now())
+  interval   Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, nextReview])
+}
+
+model StudyPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStart DateTime
+  planJson  Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, weekStart])
+}
+
+model AiUsage {
+  id               String   @id @default(cuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  feature          String
+  model            String
+  promptVersion    String
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  audioSeconds     Int      @default(0)
+  estimatedCostUsd Float    @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([feature, model])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model TeacherGroup {
+  id        String   @id @default(cuid())
+  teacherId String
+  teacher   User     @relation("TeacherOwnedGroups", fields: [teacherId], references: [id], onDelete: Cascade)
+  name      String
+  students  User[]   @relation("GroupStudents")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

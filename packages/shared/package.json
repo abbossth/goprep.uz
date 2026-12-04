@@ -1,0 +1,48 @@
+{
+  "name": "@goprep/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./band": {
+      "types": "./dist/band/band.d.ts",
+      "import": "./dist/band/band.js"
+    },
+    "./quota": {
+      "types": "./dist/quota/quota.d.ts",
+      "import": "./dist/quota/quota.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas/evaluation.d.ts",
+      "import": "./dist/schemas/evaluation.js"
+    },
+    "./prompts": {
+      "types": "./dist/prompts/v1/examiner.d.ts",
+      "import": "./dist/prompts/v1/examiner.js"
+    },
+    "./ai": {
+      "types": "./dist/ai/ai.service.d.ts",
+      "import": "./dist/ai/ai.service.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  }
+}
