@@ -14,6 +14,7 @@ import { TestsController } from './modules/tests/tests.controller.js';
 import { TutorController } from './modules/tutor/tutor.controller.js';
 import { AdminController } from './modules/admin/admin.controller.js';
 import { EmailService } from './modules/auth/email.transport.js';
+import { ActivityService } from './modules/progress/activity.service.js';
 
 @Module({
   controllers: [
@@ -32,6 +33,7 @@ import { EmailService } from './modules/auth/email.transport.js';
     QueueService,
     QuotasService,
     EmailService,
+    ActivityService,
     JwtAuthGuard,
     RolesGuard,
     RateLimitGuard,

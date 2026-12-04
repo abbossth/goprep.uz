@@ -360,5 +360,136 @@
       "language": "Language",
       "rights": "All rights reserved."
     }
+  },
+  "app": {
+    "nav": {
+      "home": "Home",
+      "ustoz": "Ustoz AI",
+      "speaking": "Speaking",
+      "writing": "Writing",
+      "practice": "Reading & Listening",
+      "vocab": "Vocabulary",
+      "games": "Games",
+      "admin": "Admin",
+      "soon": "Soon",
+      "new": "New",
+      "logout": "Log out",
+      "menu": "Menu",
+      "more": "More"
+    },
+    "sidebar": {
+      "level": "Level {level}",
+      "streak": "{count} days",
+      "promoTitle": "Talk to Ustoz",
+      "promoDesc": "Practise Speaking for 10 minutes every day.",
+      "promoCta": "Start"
+    },
+    "dashboard": {
+      "greetingMorning": "Good morning, {name}!",
+      "greetingDay": "Good afternoon, {name}!",
+      "greetingEvening": "Good evening, {name}!",
+      "subtitle": "One more step towards your goal today.",
+      "tips": {
+        "noExam": "Set your exam date so I can make your forecast and plan more precise.",
+        "start": "To begin, submit one Writing or Speaking task — we’ll find your level.",
+        "streak": "You’re on a {count}-day streak! Finish today’s plan to keep it going.",
+        "done": "Today’s plan is done! Great work — let’s continue tomorrow.",
+        "default": "You have {count} tasks today. Let’s start with the first one!"
+      },
+      "exam": {
+        "title": "Exam in",
+        "days": "{count} days",
+        "today": "Exam day!",
+        "passed": "Exam date has passed",
+        "setDate": "Set date",
+        "change": "Change",
+        "noDate": "No date set"
+      },
+      "scale": {
+        "now": "Now",
+        "forecast": "Forecast",
+        "target": "Target",
+        "noData": "Complete your first task to see your level",
+        "note": "The forecast is an AI estimate based on your practice, not an official score.",
+        "onTrack": "You’re on track for your target!",
+        "gap": "{gap} band to your target"
+      },
+      "streak": {
+        "title": "Streak",
+        "days": "{count} days",
+        "longest": "Best: {count} days",
+        "keep": "Practise today to keep your streak",
+        "doneToday": "You’ve practised today"
+      },
+      "level": {
+        "title": "Level",
+        "label": "Level {level}",
+        "toNext": "{xp} XP to the next level"
+      },
+      "plan": {
+        "title": "Today’s plan",
+        "progress": "{done}/{total} done",
+        "allDone": "All done!",
+        "start": "Start",
+        "done": "Done",
+        "minutes": "{count} min",
+        "tasks": {
+          "TUTOR": {
+            "title": "Chat with Ustoz",
+            "desc": "10 minutes of live Speaking practice"
+          },
+          "SPEAKING": {
+            "title": "Speaking mock",
+            "desc": "Parts 1–3 in real exam order"
+          },
+          "WRITING": {
+            "title": "Writing essay",
+            "desc": "Write Task 1 or Task 2 and get scored"
+          },
+          "READING": {
+            "title": "Reading test",
+            "desc": "A timed test with an explanation per question"
+          },
+          "LISTENING": {
+            "title": "Listening test",
+            "desc": "Listen to the audio and answer"
+          }
+        }
+      },
+      "skills": {
+        "title": "By section",
+        "noScore": "Not yet",
+        "practice": "Practise",
+        "listening": "Listening",
+        "reading": "Reading",
+        "writing": "Writing",
+        "speaking": "Speaking"
+      },
+      "activity": {
+        "title": "Activity",
+        "subtitle": "Last 12 weeks",
+        "less": "Less",
+        "more": "More",
+        "activeDays": "{count} active days in the last 14"
+      },
+      "quota": {
+        "title": "Weekly limits",
+        "plan": "{plan} plan",
+        "writing": "Writing checks",
+        "speaking": "Speaking mocks",
+        "tutor": "Ustoz messages"
+      },
+      "weak": {
+        "title": "Areas to focus on",
+        "empty": "After a few tasks your weak spots will appear here."
+      },
+      "recent": {
+        "title": "Recent results",
+        "empty": "No results yet. Start your first task!",
+        "processing": "Checking",
+        "failed": "Failed"
+      },
+      "error": "Could not load your data."
+    }
   }
 }

@@ -33,6 +33,7 @@ import type { RequestWithContext } from '../../common/observability.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { QueueService } from '../../common/queue.service.js';
 import { StorageService } from '../../common/storage.service.js';
+import { ActivityService } from '../progress/activity.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
 
 @ApiTags('submissions')
@@ -45,6 +46,7 @@ export class SubmissionsController {
     private readonly quotas: QuotasService,
     private readonly queue: QueueService,
     private readonly storage: StorageService,
+    private readonly activity: ActivityService,
   ) {}
 
   @Post('writing')
@@ -89,6 +91,8 @@ export class SubmissionsController {
       await this.prisma.client.submission
         .update({ where: { id: submission.id }, data: { jobId } })
         .catch(() => undefined);
+
+      await this.activity.record(user.userId, 'WRITING');
 
       return {
         submissionId: submission.id,
@@ -184,6 +188,8 @@ export class SubmissionsController {
       await this.prisma.client.submission
         .update({ where: { id: submission.id }, data: { jobId } })
         .catch(() => undefined);
+
+      await this.activity.record(user.userId, 'SPEAKING');
 
       return {
         submissionId: submission.id,

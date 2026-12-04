@@ -1,6 +1,18 @@
 import { BadRequestException, Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { calculateOverallIeltsBand, calculateWritingOverallBand } from '@goprep/shared';
+import {
+  addDaysToKey,
+  buildDailyPlan,
+  calculateOverallIeltsBand,
+  calculateWritingOverallBand,
+  currentOverallEstimate,
+  daysBetweenKeys,
+  effectiveStreak,
+  forecastBand,
+  levelForXp,
+  studyDayKey,
+  type PlanTaskKind,
+} from '@goprep/shared';
 import { z } from 'zod';
 import { CurrentUser, JwtAuthGuard, type AuthUserPayload } from '../../common/auth.guard.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -57,8 +69,12 @@ export class UsersController {
     const doneWritingT1 = submissions.find((s) => s.type === 'WRITING_T1' && s.evaluation);
     const doneWritingT2 = submissions.find((s) => s.type === 'WRITING_T2' && s.evaluation);
     const doneSpeakingList = submissions.filter((s) => s.type === 'SPEAKING' && s.evaluation);
-    const doneReadingList = attempts.filter((a) => a.test.skill === 'READING' && a.bandScore !== null);
-    const doneListeningList = attempts.filter((a) => a.test.skill === 'LISTENING' && a.bandScore !== null);
+    const doneReadingList = attempts.filter(
+      (a) => a.test.skill === 'READING' && a.bandScore !== null,
+    );
+    const doneListeningList = attempts.filter(
+      (a) => a.test.skill === 'LISTENING' && a.bandScore !== null,
+    );
 
     const writingBand =
       doneWritingT1?.evaluation && doneWritingT2?.evaluation
@@ -66,7 +82,9 @@ export class UsersController {
             doneWritingT1.evaluation.overallBand,
             doneWritingT2.evaluation.overallBand,
           )
-        : doneWritingT2?.evaluation?.overallBand ?? doneWritingT1?.evaluation?.overallBand ?? null;
+        : (doneWritingT2?.evaluation?.overallBand ??
+          doneWritingT1?.evaluation?.overallBand ??
+          null);
 
     const speakingBand = doneSpeakingList[0]?.evaluation?.overallBand ?? null;
     const readingBand = doneReadingList[0]?.bandScore ?? null;
@@ -74,15 +92,28 @@ export class UsersController {
 
     const speakingTrend =
       doneSpeakingList.length >= 2
-        ? Number((doneSpeakingList[0]!.evaluation!.overallBand - doneSpeakingList[1]!.evaluation!.overallBand).toFixed(1))
+        ? Number(
+            (
+              doneSpeakingList[0]!.evaluation!.overallBand -
+              doneSpeakingList[1]!.evaluation!.overallBand
+            ).toFixed(1),
+          )
         : null;
     const readingTrend =
       doneReadingList.length >= 2
-        ? Number(((doneReadingList[0]!.bandScore ?? 0) - (doneReadingList[1]!.bandScore ?? 0)).toFixed(1))
+        ? Number(
+            ((doneReadingList[0]!.bandScore ?? 0) - (doneReadingList[1]!.bandScore ?? 0)).toFixed(
+              1,
+            ),
+          )
         : null;
     const listeningTrend =
       doneListeningList.length >= 2
-        ? Number(((doneListeningList[0]!.bandScore ?? 0) - (doneListeningList[1]!.bandScore ?? 0)).toFixed(1))
+        ? Number(
+            (
+              (doneListeningList[0]!.bandScore ?? 0) - (doneListeningList[1]!.bandScore ?? 0)
+            ).toFixed(1),
+          )
         : null;
 
     const writingDoneList = submissions.filter(
@@ -90,7 +121,12 @@ export class UsersController {
     );
     const writingTrend =
       writingDoneList.length >= 2
-        ? Number((writingDoneList[0]!.evaluation!.overallBand - writingDoneList[1]!.evaluation!.overallBand).toFixed(1))
+        ? Number(
+            (
+              writingDoneList[0]!.evaluation!.overallBand -
+              writingDoneList[1]!.evaluation!.overallBand
+            ).toFixed(1),
+          )
         : null;
 
     const overallEstimated =
@@ -154,6 +190,13 @@ export class UsersController {
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(-16);
 
+    const progress = await this.buildProgress(authUser.userId, user?.profile ?? null, {
+      listening: listeningBand,
+      reading: readingBand,
+      writing: writingBand,
+      speaking: speakingBand,
+    });
+
     return {
       user: user
         ? {
@@ -185,7 +228,99 @@ export class UsersController {
         weakAreas,
         recentSubmissions: submissions.slice(0, 10),
         recentAttempts: attempts.slice(0, 10),
+        progress,
       },
+    };
+  }
+
+  /** Gamification + planning summary: level, streak, forecast, today's plan and a 12-week activity map. */
+  private async buildProgress(
+    userId: string,
+    profile: {
+      xp: number;
+      streakDays: number;
+      longestStreak: number;
+      lastActiveAt: Date | null;
+      targetBand: number;
+      examDate: Date | null;
+    } | null,
+    bands: {
+      listening: number | null;
+      reading: number | null;
+      writing: number | null;
+      speaking: number | null;
+    },
+  ) {
+    const now = new Date();
+    const today = studyDayKey(now);
+    const windowStartKey = addDaysToKey(today, -83);
+    // Day keys are Tashkent dates; query a little wider in UTC and bucket afterwards.
+    const since = new Date(Date.parse(`${windowStartKey}T00:00:00Z`) - 6 * 60 * 60 * 1000);
+
+    const [subs, atts, msgs] = await Promise.all([
+      this.prisma.client.submission.findMany({
+        where: { userId, createdAt: { gte: since } },
+        select: { createdAt: true, type: true },
+      }),
+      this.prisma.client.attempt.findMany({
+        where: { userId, startedAt: { gte: since } },
+        select: { startedAt: true, test: { select: { skill: true } } },
+      }),
+      this.prisma.client.tutorMessage.findMany({
+        where: { role: 'user', createdAt: { gte: since }, conversation: { userId } },
+        select: { createdAt: true },
+      }),
+    ]);
+
+    const counts = new Map<string, number>();
+    const doneToday: Partial<Record<PlanTaskKind, boolean>> = {};
+    const bump = (date: Date, kind: PlanTaskKind) => {
+      const key = studyDayKey(date);
+      if (key < windowStartKey) return;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      if (key === today) doneToday[kind] = true;
+    };
+    for (const s of subs) bump(s.createdAt, s.type === 'SPEAKING' ? 'SPEAKING' : 'WRITING');
+    for (const a of atts) bump(a.startedAt, a.test.skill === 'LISTENING' ? 'LISTENING' : 'READING');
+    for (const m of msgs) bump(m.createdAt, 'TUTOR');
+
+    const activity = Array.from({ length: 84 }, (_, i) => {
+      const date = addDaysToKey(windowStartKey, i);
+      return { date, count: counts.get(date) ?? 0 };
+    });
+    const activeDaysLast14 = activity.slice(-14).filter((d) => d.count > 0).length;
+
+    const examDate = profile?.examDate ?? null;
+    const daysUntilExam = examDate ? daysBetweenKeys(today, studyDayKey(examDate)) : null;
+    const current = currentOverallEstimate(bands);
+
+    return {
+      today,
+      level: levelForXp(profile?.xp ?? 0),
+      streak: {
+        // Activity logged before streak tracking existed still counts for today.
+        current: Math.max(
+          effectiveStreak(
+            { streakDays: profile?.streakDays ?? 0, lastActiveAt: profile?.lastActiveAt ?? null },
+            now,
+          ),
+          counts.has(today) ? 1 : 0,
+        ),
+        longest: profile?.longestStreak ?? 0,
+        activeToday: counts.has(today),
+      },
+      exam: {
+        date: examDate ? examDate.toISOString() : null,
+        daysLeft: daysUntilExam,
+      },
+      bands: {
+        current,
+        forecast: forecastBand({ current, daysUntilExam, activeDaysLast14 }),
+        target: profile?.targetBand ?? 7.0,
+      },
+      plan: buildDailyPlan({ bands, dayKey: today, doneToday }),
+      activity,
+      activeDaysLast14,
     };
   }
 

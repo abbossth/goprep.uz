@@ -360,5 +360,136 @@
       "language": "Til",
       "rights": "Barcha huquqlar himoyalangan."
     }
+  },
+  "app": {
+    "nav": {
+      "home": "Bosh sahifa",
+      "ustoz": "Ustoz AI",
+      "speaking": "Speaking",
+      "writing": "Writing",
+      "practice": "Reading & Listening",
+      "vocab": "Lug‘at",
+      "games": "O‘yinlar",
+      "admin": "Admin",
+      "soon": "Tez orada",
+      "new": "Yangi",
+      "logout": "Chiqish",
+      "menu": "Menyu",
+      "more": "Boshqa"
+    },
+    "sidebar": {
+      "level": "{level}-daraja",
+      "streak": "{count} kun",
+      "promoTitle": "Ustoz bilan gaplashing",
+      "promoDesc": "Speaking’ni har kuni 10 daqiqa mashq qiling.",
+      "promoCta": "Boshlash"
+    },
+    "dashboard": {
+      "greetingMorning": "Xayrli tong, {name}!",
+      "greetingDay": "Xayrli kun, {name}!",
+      "greetingEvening": "Xayrli kech, {name}!",
+      "subtitle": "Bugun ham maqsad sari bir qadam.",
+      "tips": {
+        "noExam": "Imtihon sanangizni belgilang — shunda prognoz va rejani aniqroq tuzaman.",
+        "start": "Boshlash uchun bitta Writing yoki Speaking topshiring — darajangizni aniqlab olamiz.",
+        "streak": "Seriyangiz {count} kun! Bugungi rejani bajarib, uni uzmang.",
+        "done": "Bugungi reja bajarildi! Zo‘r ish — ertaga davom etamiz.",
+        "default": "Bugun {count} ta vazifa bor. Keling, birinchisidan boshlaymiz!"
+      },
+      "exam": {
+        "title": "Imtihongacha",
+        "days": "{count} kun",
+        "today": "Imtihon bugun!",
+        "passed": "Imtihon sanasi o‘tdi",
+        "setDate": "Sanani belgilash",
+        "change": "O‘zgartirish",
+        "noDate": "Sana belgilanmagan"
+      },
+      "scale": {
+        "now": "Hozir",
+        "forecast": "Prognoz",
+        "target": "Maqsad",
+        "noData": "Darajangizni bilish uchun birinchi mashqni bajaring",
+        "note": "Prognoz — mashqlaringiz asosidagi AI taxmini, rasmiy ball emas.",
+        "onTrack": "Maqsad sari to‘g‘ri yo‘ldasiz!",
+        "gap": "Maqsadgacha yana {gap} ball"
+      },
+      "streak": {
+        "title": "Seriya",
+        "days": "{count} kun",
+        "longest": "Rekord: {count} kun",
+        "keep": "Bugun mashq qilib seriyani saqlang",
+        "doneToday": "Bugungi mashq bajarildi"
+      },
+      "level": {
+        "title": "Daraja",
+        "label": "{level}-daraja",
+        "toNext": "Keyingi darajagacha {xp} XP"
+      },
+      "plan": {
+        "title": "Bugungi reja",
+        "progress": "{done}/{total} bajarildi",
+        "allDone": "Hammasi bajarildi!",
+        "start": "Boshlash",
+        "done": "Bajarildi",
+        "minutes": "{count} daq",
+        "tasks": {
+          "TUTOR": {
+            "title": "Ustoz bilan suhbat",
+            "desc": "Speaking’ni 10 daqiqa jonli mashq qiling"
+          },
+          "SPEAKING": {
+            "title": "Speaking mock",
+            "desc": "Part 1–3 ni imtihon tartibida topshiring"
+          },
+          "WRITING": {
+            "title": "Writing inshosi",
+            "desc": "Task 1 yoki Task 2 yozing va baho oling"
+          },
+          "READING": {
+            "title": "Reading testi",
+            "desc": "Taymerli test va har savolga izoh"
+          },
+          "LISTENING": {
+            "title": "Listening testi",
+            "desc": "Audio tinglang va javob bering"
+          }
+        }
+      },
+      "skills": {
+        "title": "Bo‘limlar bo‘yicha",
+        "noScore": "Hali yo‘q",
+        "practice": "Mashq qilish",
+        "listening": "Listening",
+        "reading": "Reading",
+        "writing": "Writing",
+        "speaking": "Speaking"
+      },
+      "activity": {
+        "title": "Faollik",
+        "subtitle": "So‘nggi 12 hafta",
+        "less": "Kam",
+        "more": "Ko‘p",
+        "activeDays": "14 kunda {count} faol kun"
+      },
+      "quota": {
+        "title": "Haftalik limit",
+        "plan": "{plan} tarifi",
+        "writing": "Writing tekshiruv",
+        "speaking": "Speaking mock",
+        "tutor": "Ustoz xabarlari"
+      },
+      "weak": {
+        "title": "E’tibor beriladigan joylar",
+        "empty": "Bir nechta mashqdan so‘ng zaif tomonlaringiz shu yerda chiqadi."
+      },
+      "recent": {
+        "title": "So‘nggi natijalar",
+        "empty": "Hali natija yo‘q. Birinchi mashqni boshlang!",
+        "processing": "Tekshirilmoqda",
+        "failed": "Xatolik"
+      },
+      "error": "Ma’lumotlarni yuklab bo‘lmadi."
+    }
   }
 }

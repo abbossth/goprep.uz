@@ -22,6 +22,7 @@ import {
 import { PrismaService } from '../../common/prisma.service.js';
 import { StorageService } from '../../common/storage.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
+import { ActivityService } from '../progress/activity.service.js';
 
 const SubmitTestAnswersSchema = z.object({
   answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
@@ -75,6 +76,7 @@ export class TestsController {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly quotas: QuotasService,
+    private readonly activity: ActivityService,
   ) {
     this.ai = new AiService(loadAiConfigFromEnv(), async (record) => {
       await this.prisma.client.aiUsage.create({ data: record });
@@ -231,6 +233,8 @@ export class TestsController {
         },
       },
     });
+
+    await this.activity.record(user.userId, test.skill === 'LISTENING' ? 'LISTENING' : 'READING');
 
     return {
       attemptId: attempt.id,

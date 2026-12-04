@@ -29,6 +29,10 @@
     "./ai": {
       "types": "./dist/ai/ai.service.d.ts",
       "import": "./dist/ai/ai.service.js"
+    },
+    "./progress": {
+      "types": "./dist/progress/progress.d.ts",
+      "import": "./dist/progress/progress.js"
     }
   },
   "scripts": {

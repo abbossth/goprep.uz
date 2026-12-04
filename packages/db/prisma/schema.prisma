@@ -154,6 +154,8 @@ model Profile {
   level           String    @default("B1")
   locale          String    @default("uz")
   streakDays      Int       @default(0)
+  longestStreak   Int       @default(0)
+  xp              Int       @default(0)
   lastActiveAt    DateTime?
   onboardingDone  Boolean   @default(false)
   createdAt       DateTime  @default(now())

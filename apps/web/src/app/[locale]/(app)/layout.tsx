@@ -1,3 +1,12 @@
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-10">{children}</div>;
+import { AppShell } from '@/components/AppShell';
+
+export default async function AppLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  return <AppShell locale={locale}>{children}</AppShell>;
 }

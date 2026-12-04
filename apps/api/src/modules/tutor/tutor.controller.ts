@@ -30,6 +30,7 @@ import {
 import { PrismaService } from '../../common/prisma.service.js';
 import { StorageService } from '../../common/storage.service.js';
 import { QuotasService } from '../quotas/quotas.service.js';
+import { ActivityService } from '../progress/activity.service.js';
 
 const CreateConversationSchema = z.object({
   title: z.string().min(1).max(120).optional(),
@@ -57,6 +58,7 @@ export class TutorController {
     private readonly prisma: PrismaService,
     private readonly quotas: QuotasService,
     private readonly storage: StorageService,
+    private readonly activity: ActivityService,
   ) {
     this.ai = new AiService(loadAiConfigFromEnv());
   }
@@ -225,6 +227,8 @@ export class TutorController {
       where: { id: conversation.id },
       data: { persona, updatedAt: new Date() },
     });
+
+    await this.activity.record(user.userId, 'TUTOR_MESSAGE');
 
     return {
       message: assistantMessage,
