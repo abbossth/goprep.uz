@@ -190,7 +190,8 @@
     "suggestions": {
       "s1": "Ask me a Speaking Part 1 question",
       "s2": "Explain the Present Perfect",
-      "s3": "Plan a Writing Task 2 essay"
+      "s3": "Plan a Writing Task 2 essay",
+      "s4": "Show me a sample answer for Speaking Part 2"
     },
     "voice": {
       "title": "Voice call with Ustoz",
@@ -259,6 +260,15 @@
       "todayUnlimited": "Unlimited · admin",
       "messagesLeftInline": "{count} messages left this week",
       "hoursOnly": "{hours} h"
+    },
+    "chatSubtitle": "Ask about grammar, vocabulary, Writing and Speaking",
+    "tips": {
+      "tip1Title": "Speak close to the mic",
+      "tip1": "Ustoz listens only to you and ignores voices in the background.",
+      "tip2Title": "Poke Ustoz",
+      "tip2": "Tap a few times and he gets angry; press and hold and he melts.",
+      "tip3Title": "Calls are saved",
+      "tip3": "Every voice call’s transcript stays in the list on the left."
     }
   },
   "admin": {

@@ -4,7 +4,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { AudioLines, Mic, Plus, SendHorizontal, Trash2, Volume2 } from 'lucide-react';
+import {
+  AudioLines,
+  Hand,
+  Headphones,
+  Mic,
+  NotebookPen,
+  Plus,
+  SendHorizontal,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import { TUTOR_PERSONAS, type TutorPersona } from '@goprep/shared';
 import { Badge, buttonClass, cn } from '@goprep/ui';
 import { UstozFace, type FaceMood } from '@/components/brand/UstozFace';
@@ -86,6 +96,15 @@ export default function TutorPage() {
   const primedRef = useRef<PrimedVoiceAudio | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const voiceRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    // The room opens where the hero was; scroll only if its top is out of view.
+    const top = voiceOpen ? voiceRef.current?.getBoundingClientRect().top : undefined;
+    if (top !== undefined && (top < 0 || top > window.innerHeight * 0.4)) {
+      window.scrollBy({ top: top - 16, behavior: 'smooth' });
+    }
+  }, [voiceOpen]);
 
   const selectConversation = useCallback((conv: TutorConv) => {
     setActiveId(conv.id);
@@ -231,97 +250,143 @@ export default function TutorPage() {
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('subtitle')}</p>
       </header>
 
-      {/* Voice room entry */}
-      <section className="relative overflow-hidden rounded-4xl bg-gradient-to-br from-brand-600 via-brand-700 to-ink-900 p-6 text-white shadow-xl shadow-brand-900/20 sm:p-8">
-        <div aria-hidden className="bg-girih pointer-events-none absolute inset-0 opacity-10" />
-        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-[15rem_1fr]">
-          <div className="flex flex-col items-center">
-            <div className="relative">
-              <div aria-hidden className="absolute inset-6 rounded-full bg-white/20 blur-3xl" />
-              <UstozFace
-                mood={activePersona.mood}
-                quirk={heroQuirk}
-                size={200}
-                className="animate-float relative h-40 w-40 sm:h-48 sm:w-48"
-              />
+      {/* Voice room: opens in place of the hero, inside the page */}
+      {voiceOpen ? (
+        <div ref={voiceRef} className="scroll-mt-6">
+          <VoiceRoom
+            persona={persona}
+            locale={locale}
+            primed={primedRef.current}
+            onClose={() => {
+              closeVoiceRoom();
+              refreshLimits();
+              void loadConversations(activeId ?? undefined);
+            }}
+            onOpenTranscript={(conversationId) => {
+              closeVoiceRoom();
+              refreshLimits();
+              void loadConversations(conversationId);
+            }}
+          />
+        </div>
+      ) : (
+        <section className="relative overflow-hidden rounded-4xl bg-gradient-to-br from-brand-600 via-brand-700 to-ink-900 p-6 text-white shadow-xl shadow-brand-900/20 sm:p-8">
+          <div aria-hidden className="bg-girih pointer-events-none absolute inset-0 opacity-10" />
+          <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-[15rem_1fr]">
+            <div className="flex flex-col items-center">
+              <div className="relative">
+                <div aria-hidden className="absolute inset-6 rounded-full bg-white/20 blur-3xl" />
+                <UstozFace
+                  mood={activePersona.mood}
+                  quirk={heroQuirk}
+                  size={200}
+                  className="animate-float relative h-40 w-40 sm:h-48 sm:w-48"
+                />
+              </div>
+              <p className="mt-3 text-sm font-bold">{t(activePersona.label)}</p>
+              <p className="mt-0.5 max-w-[15rem] text-center text-xs text-brand-100">
+                {t(activePersona.desc)}
+              </p>
             </div>
-            <p className="mt-3 text-sm font-bold">{t(activePersona.label)}</p>
-            <p className="mt-0.5 max-w-[15rem] text-center text-xs text-brand-100">
-              {t(activePersona.desc)}
-            </p>
-          </div>
 
-          <div className="min-w-0">
-            <Badge tone="accent" className="mb-3">
-              <AudioLines className="mr-1 h-3.5 w-3.5" />
-              {t('voiceBadge')}
-            </Badge>
-            <h2 className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">
-              {t('voiceHeroTitle')}
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm text-brand-100 sm:text-base">
-              {t('voiceHeroDesc')}
-            </p>
+            <div className="min-w-0">
+              <Badge tone="accent" className="mb-3">
+                <AudioLines className="mr-1 h-3.5 w-3.5" />
+                {t('voiceBadge')}
+              </Badge>
+              <h2 className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">
+                {t('voiceHeroTitle')}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-brand-100 sm:text-base">
+                {t('voiceHeroDesc')}
+              </p>
 
-            <p className="mt-6 text-xs font-bold uppercase tracking-wider text-brand-200">
-              {t('personaLabel')}
-            </p>
-            <div
-              role="radiogroup"
-              aria-label={t('personaLabel')}
-              className="mt-2 flex flex-wrap gap-2"
-            >
-              {personaOptions.map((p) => (
+              <p className="mt-6 text-xs font-bold uppercase tracking-wider text-brand-200">
+                {t('personaLabel')}
+              </p>
+              <div
+                role="radiogroup"
+                aria-label={t('personaLabel')}
+                className="mt-2 flex flex-wrap gap-2"
+              >
+                {personaOptions.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={persona === p.id}
+                    title={t(p.desc)}
+                    onClick={() => setPersona(p.id)}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-sm font-bold ring-1 transition-colors',
+                      persona === p.id
+                        ? 'bg-white text-ink-900 ring-white'
+                        : 'bg-white/10 ring-white/15 hover:bg-white/20',
+                    )}
+                  >
+                    <UstozFace mood={p.mood} size={30} className="h-[30px] w-[30px] shrink-0" />
+                    {t(p.label)}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
-                  key={p.id}
                   type="button"
-                  role="radio"
-                  aria-checked={persona === p.id}
-                  title={t(p.desc)}
-                  onClick={() => setPersona(p.id)}
-                  className={cn(
-                    'flex cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-sm font-bold ring-1 transition-colors',
-                    persona === p.id
-                      ? 'bg-white text-ink-900 ring-white'
-                      : 'bg-white/10 ring-white/15 hover:bg-white/20',
+                  onClick={openVoiceRoom}
+                  disabled={voiceLeft === 0}
+                  className={buttonClass(
+                    'accent',
+                    'lg',
+                    'disabled:cursor-not-allowed disabled:opacity-60',
                   )}
                 >
-                  <UstozFace mood={p.mood} size={30} className="h-[30px] w-[30px] shrink-0" />
-                  {t(p.label)}
+                  <Mic className="h-5 w-5" />
+                  {t('voiceStart')}
                 </button>
-              ))}
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={openVoiceRoom}
-                disabled={voiceLeft === 0}
-                className={buttonClass(
-                  'accent',
-                  'lg',
-                  'disabled:cursor-not-allowed disabled:opacity-60',
-                )}
-              >
-                <Mic className="h-5 w-5" />
-                {t('voiceStart')}
-              </button>
-              <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-brand-50 ring-1 ring-white/15">
-                {limits?.unlimited
-                  ? t('limits.todayUnlimited')
-                  : voiceLeft === null
-                    ? t('voiceNote')
-                    : voiceLeft === 0
-                      ? t('limits.todayNone')
-                      : t('limits.todayLeft', {
-                          count: voiceLeft,
-                          minutes: limits?.voice.sessionMinutes ?? 5,
-                        })}
-              </span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-brand-50 ring-1 ring-white/15">
+                  {limits?.unlimited
+                    ? t('limits.todayUnlimited')
+                    : voiceLeft === null
+                      ? t('voiceNote')
+                      : voiceLeft === 0
+                        ? t('limits.todayNone')
+                        : t('limits.todayLeft', {
+                            count: voiceLeft,
+                            minutes: limits?.voice.sessionMinutes ?? 5,
+                          })}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* quick tips */}
+      <ul className="grid gap-3 sm:grid-cols-3">
+        {(
+          [
+            { icon: Headphones, key: 'tip1' },
+            { icon: Hand, key: 'tip2' },
+            { icon: NotebookPen, key: 'tip3' },
+          ] as const
+        ).map(({ icon: Icon, key }) => (
+          <li
+            key={key}
+            className="flex items-start gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200/70 dark:bg-ink-800 dark:ring-white/[0.07]"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+              <Icon className="h-[18px] w-[18px]" />
+            </span>
+            <span>
+              <span className="block text-sm font-bold">{t(`tips.${key}Title`)}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {t(`tips.${key}`)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
 
       <TutorLimitsCard limits={limits} />
 
@@ -389,7 +454,28 @@ export default function TutorPage() {
           </ul>
         </aside>
 
-        <div className="flex min-h-[28rem] flex-col rounded-3xl bg-white ring-1 ring-slate-200/70 dark:bg-ink-800 dark:ring-white/[0.07]">
+        <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200/70 dark:bg-ink-800 dark:ring-white/[0.07]">
+          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-white/[0.06]">
+            <UstozFace
+              mood={loading ? 'thinking' : activePersona.mood}
+              size={36}
+              className="h-9 w-9 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold">{t(activePersona.label)}</p>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                {loading ? t('thinking') : t('chatSubtitle')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void createConversation()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold text-brand-600 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-white/10"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('newChat')}</span>
+            </button>
+          </div>
           <div ref={scrollRef} className="max-h-[60vh] flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center py-8 text-center">
@@ -397,13 +483,13 @@ export default function TutorPage() {
                 <p className="mt-3 max-w-md text-sm text-slate-500 dark:text-slate-400">
                   {t('emptyHint')}
                 </p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {(['s1', 's2', 's3'] as const).map((key) => (
+                <div className="mt-5 grid w-full max-w-xl gap-2 sm:grid-cols-2">
+                  {(['s1', 's2', 's3', 's4'] as const).map((key) => (
                     <button
                       key={key}
                       type="button"
                       onClick={() => void send(t(`suggestions.${key}`))}
-                      className="cursor-pointer rounded-full bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-200 dark:hover:bg-brand-500/25"
+                      className="cursor-pointer rounded-2xl bg-slate-50 px-4 py-3 text-left text-sm font-semibold text-slate-700 ring-1 ring-slate-200/70 transition-colors hover:bg-brand-50 hover:text-brand-700 hover:ring-brand-200 dark:bg-white/[0.04] dark:text-slate-200 dark:ring-white/10 dark:hover:bg-brand-500/15"
                     >
                       {t(`suggestions.${key}`)}
                     </button>
@@ -473,15 +559,27 @@ export default function TutorPage() {
               e.preventDefault();
               void send(input);
             }}
-            className="flex items-center gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-white/[0.06]"
+            className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-white/[0.06]"
           >
-            <input
-              type="text"
+            <textarea
+              ref={inputRef}
+              rows={1}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.target.style.height = 'auto';
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void send(input);
+                  e.currentTarget.style.height = 'auto';
+                }
+              }}
               placeholder={t('placeholder')}
               aria-label={t('placeholder')}
-              className="h-12 min-w-0 flex-1 rounded-2xl bg-slate-100 px-4 text-sm outline-none ring-brand-500 focus:ring-2 dark:bg-white/[0.06]"
+              className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-2xl bg-slate-100 px-4 py-3 text-sm leading-6 outline-none ring-brand-500 focus:ring-2 dark:bg-white/[0.06]"
             />
             <button
               type="button"
@@ -513,24 +611,6 @@ export default function TutorPage() {
           ) : null}
         </div>
       </section>
-
-      {voiceOpen ? (
-        <VoiceRoom
-          persona={persona}
-          locale={locale}
-          primed={primedRef.current}
-          onClose={() => {
-            closeVoiceRoom();
-            refreshLimits();
-            void loadConversations(activeId ?? undefined);
-          }}
-          onOpenTranscript={(conversationId) => {
-            closeVoiceRoom();
-            refreshLimits();
-            void loadConversations(conversationId);
-          }}
-        />
-      ) : null}
     </div>
   );
 }

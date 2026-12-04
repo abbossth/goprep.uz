@@ -439,14 +439,6 @@ export function VoiceRoom({
     return () => window.removeEventListener('keydown', onKey);
   }, [phase, finish, onClose]);
 
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, []);
-
   // Eyes wander a little between lines, like a real face.
   useEffect(() => {
     if (phase !== 'live') return;
@@ -679,7 +671,8 @@ export function VoiceRoom({
     (userTalking ? { x: -1, y: 2.5 } : speaking ? { x: look.x * 0.3, y: 0 } : look);
 
   // The room stays the same colour; only Ustoz's face shows the mood.
-  const light = false;
+  // The room is a light card inside the page, not a dark full-screen takeover.
+  const light = true;
   const remaining = maxSeconds - elapsed;
 
   const status =
@@ -710,29 +703,28 @@ export function VoiceRoom({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
+      role="region"
       aria-label={t('title')}
       onPointerMove={onRoomPointerMove}
       className={cn(
-        'fixed inset-0 z-[70] flex flex-col overflow-hidden transition-colors duration-500',
+        'relative flex h-[min(80vh,46rem)] min-h-[32rem] flex-col overflow-hidden rounded-4xl bg-white shadow-xl shadow-slate-900/5 ring-1 ring-slate-200/80',
         light ? 'text-ink-900' : 'text-white',
       )}
     >
       <div
         aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#0b1120_55%,#020617_100%)]"
+        className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#f1f5f9_0%,#ffffff_55%,#ffffff_100%)]"
       />
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="animate-orb absolute -left-24 top-10 h-80 w-80 rounded-full bg-sky-400/10 blur-3xl" />
+        <div className="animate-orb absolute -left-24 top-10 h-80 w-80 rounded-full bg-sky-300/15 blur-3xl" />
         <div
-          className="animate-orb absolute -right-24 bottom-24 h-96 w-96 rounded-full bg-indigo-400/10 blur-3xl"
+          className="animate-orb absolute -right-24 bottom-24 h-96 w-96 rounded-full bg-brand-300/15 blur-3xl"
           style={{ animationDelay: '1.2s' }}
         />
       </div>
 
       {/* top bar */}
-      <div className="relative flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+      <div className="relative flex items-center justify-between gap-3 px-4 pt-4 sm:px-6">
         <span
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold backdrop-blur',
@@ -776,7 +768,7 @@ export function VoiceRoom({
             aria-hidden
             className={cn(
               'absolute inset-6 rounded-full blur-2xl transition-transform duration-500 ease-out',
-              light ? 'bg-white/60' : 'bg-white/25',
+              light ? 'bg-slate-200/70' : 'bg-white/25',
             )}
             style={{
               transform: `scale(${1 + Math.min(0.3, userTalking ? levels.in * 1.5 : motion.sway * 1.8)})`,
@@ -817,8 +809,8 @@ export function VoiceRoom({
                 look={gaze}
                 size={280}
                 className={cn(
-                  'h-[min(58vw,280px,34vh)] w-[min(58vw,280px,34vh)] drop-shadow-2xl',
-                  light ? 'text-ink-900' : 'text-black',
+                  'h-[min(58vw,260px,32vh)] w-[min(58vw,260px,32vh)] drop-shadow-xl',
+                  'text-ink-900',
                 )}
               />
             </div>
@@ -930,7 +922,7 @@ export function VoiceRoom({
 
       {/* controls */}
       {phase === 'live' || phase === 'connecting' ? (
-        <div className="relative flex items-center justify-center gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="relative flex items-center justify-center gap-4 px-4 pb-6 pt-4">
           <button
             type="button"
             onClick={toggleMute}
@@ -940,7 +932,7 @@ export function VoiceRoom({
             className={cn(
               'grid h-14 w-14 cursor-pointer place-items-center rounded-full backdrop-blur transition-colors disabled:opacity-50',
               muted
-                ? 'bg-white text-ink-900'
+                ? 'bg-ink-900 text-white'
                 : light
                   ? 'bg-black/10 hover:bg-black/20'
                   : 'bg-white/15 hover:bg-white/25',
@@ -951,7 +943,7 @@ export function VoiceRoom({
           <button
             type="button"
             onClick={() => void finish()}
-            className="inline-flex h-14 cursor-pointer items-center gap-2 rounded-full bg-red-500 px-7 font-bold text-white shadow-lg shadow-red-900/30 transition-colors hover:bg-red-600"
+            className="inline-flex h-14 cursor-pointer items-center gap-2 rounded-full bg-red-500 px-7 font-bold text-white shadow-lg shadow-red-500/25 transition-colors hover:bg-red-600"
           >
             <PhoneOff className="h-5 w-5" />
             {t('end')}

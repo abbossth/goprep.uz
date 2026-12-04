@@ -190,7 +190,8 @@
     "suggestions": {
       "s1": "Speaking Part 1 savol ber",
       "s2": "Present Perfect ni tushuntir",
-      "s3": "Writing Task 2 rejasini tuz"
+      "s3": "Writing Task 2 rejasini tuz",
+      "s4": "Speaking Part 2 uchun namuna javob ko‘rsat"
     },
     "voice": {
       "title": "Ustoz bilan ovozli suhbat",
@@ -259,6 +260,15 @@
       "todayUnlimited": "Cheklovsiz · admin",
       "messagesLeftInline": "Shu hafta {count} ta xabar qoldi",
       "hoursOnly": "{hours} soat"
+    },
+    "chatSubtitle": "Yozing: grammatika, so‘zlar, Writing va Speaking bo‘yicha savollar",
+    "tips": {
+      "tip1Title": "Mikrofonga yaqin gapiring",
+      "tip1": "Ustoz faqat sizni eshitadi, fondagi gaplarga e’tibor bermaydi.",
+      "tip2Title": "Ustozga teging",
+      "tip2": "Bir necha marta bossangiz jahli chiqadi, bosib tursangiz erkalanadi.",
+      "tip3Title": "Suhbat saqlanadi",
+      "tip3": "Har bir ovozli suhbat yozuvi chap tomondagi ro‘yxatda qoladi."
     }
   },
   "admin": {
